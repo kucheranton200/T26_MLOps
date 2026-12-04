@@ -114,7 +114,7 @@ def base_params(tmp_path: Path, sample_csv: Path) -> dict:
         },
         "validate": {
             "data_path": str(sample_csv),
-            "contract_path": "data/contract.json",
+            "contract_path": "data/flights_contract.json",
             "report_path": str(reports_dir / "validation" / "lr3.json"),
         },
     }
