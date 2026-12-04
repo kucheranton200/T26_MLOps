@@ -68,7 +68,7 @@ python -m dvc repro
 ## Данные и проверка качества
 
 Происхождение, состав и ограничения набора: [docs/data-card.md](docs/data-card.md).
-Машинный контракт данных: [data/contract.json](data/contract.json).
+Машинный контракт данных: [data/students_contract.json](data/students_contract.json).
 
 Проверка данных (код завершения 0 только для корректного набора):
 
