@@ -5,6 +5,7 @@ import pytest
 
 from mlops_project.students.evaluate import compute_metrics
 
+
 def _validate_evaluation_inputs(
     y_true: np.ndarray,
     y_pred: np.ndarray,
