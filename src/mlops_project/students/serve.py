@@ -138,7 +138,7 @@ def load_model_state(
                 feature_bounds=bounds,
             )
         model = sio.load(m_path, trusted=[])
-    except Exception as exc:
+    except (OSError, ValueError, RuntimeError, KeyError, ImportError, AttributeError) as exc:
         return ModelState(
             ready=False,
             reason=f"Failed to load skops model: {exc}",
