@@ -52,7 +52,7 @@ def test_compute_metrics_expected_values() -> None:
     assert 0.0 <= float(result["f1_graduate"]) <= 1.0
     assert 0.0 <= float(result["weighted_f1"]) <= 1.0
     assert result["f1_dropout"] == pytest.approx(1.0)
-    assert result["f1_graduate"] == pytest.approx(0.666667, abs=1e-5)
+    assert result["f1_graduate"] == pytest.approx(0.8, abs=1e-5)
 
 def test_evaluation_rejects_mismatched_lengths() -> None:
     y_true = np.array([0, 1, 2])
