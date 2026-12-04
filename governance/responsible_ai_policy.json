@@ -1,0 +1,21 @@
+{
+  "policy_version": "1.0.0",
+  "segment_column": "DaytimeAttendance",
+  "minimum_macro_f1": 0.65,
+  "maximum_macro_f1_gap": 0.15,
+  "minimum_group_rows": 10,
+  "required_model_card_headings": [
+    "## Intended Use",
+    "## Out-of-Scope",
+    "## Metrics & Limitations"
+  ],
+  "prohibited_log_fields": [
+    "student_id",
+    "Age",
+    "PrevGrade",
+    "AdmissionGrade",
+    "token",
+    "password"
+  ],
+  "educational_disclaimer": "Educational slice on synthetic data; does not prove fairness."
+}
