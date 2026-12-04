@@ -118,3 +118,32 @@ tests/          тесты
 ## Как работать с репозиторием
 
 Правила веток, commit, pull request и review: [CONTRIBUTING.md](CONTRIBUTING.md).
+
+---
+
+## Итоговый сводный отчёт проекта (Вариант 10 — «Отчисление студентов»)
+
+### Задача и архитектура
+Проект реализует полный жизненный цикл ML-модели прогнозирования риска отчисления студентов (`Target`: `0=Dropout`, `1=Enrolled`, `2=Graduate`) с разделением на:
+- **Данные и контракты:** [data/students_contract.json](data/students_contract.json), [data/students_sample.csv](data/students_sample.csv) (синтетический набор, 1200 строк).
+- **Воспроизводимый конвейер и эксперименты:** `src/mlops_project/students/` (`preprocess`, `split_data`, `train`, `evaluate`), сериализация моделей строго в `skops` (без `pickle`), отслеживание в MLflow (`student-dropout`, `team-2-students-dropout-classifier`), сравнение с бутстрепом в [scripts/compare_runs.py](scripts/compare_runs.py).
+- **Контейнеризация и API:** HTTP-сервис на порту `8080` (`/healthz`, `/readyz`, `/predict`, `/metrics`, OpenAPI `0.3.0`), строгая валидация ранних признаков (`Age`, `Gender`, `DaytimeAttendance`, `Scholarship`, `PrevGrade`, `AdmissionGrade`), запуск от non-root с `read_only: true`.
+- **Качество, мониторинг и управление:** CI gates (`ruff`, `pytest`, DVC), оркестрация и quality gate (`--minimum-macro-f1`), Prometheus/Grafana алерты, PSI/mature-cohort мониторинг, point-in-time feature join (TTL 48ч), Responsible AI и release-политика ([release/release_policy.json](release/release_policy.json)).
+
+### Quick Start
+```bash
+python -m pip install -e ".[dev,tracking]"
+python -m ruff check .
+python -m pytest -q
+```
+
+### Ограничения и Rollback
+- Модель обучена на синтетических данных и предназначена только для учебного раннего сигнала (`enrollment`), а не для автоматического отчисления без участия куратора.
+- При деградации качества в production alias `champion` в MLflow Model Registry откатывается на `previous_champion_version` без переобучения модели, с последующей проверкой `/readyz` и `/predict`.
+
+### Вклад команды (team-2)
+- **@kucheranton200 (Team Lead):** структура репозитория, CI/CD gates, `.gitignore`/`.dockerignore`, скрипт сравнения и бутстрепа, HTTP/integration smoke, quality/monitoring/PIT/governance модули и итоговый README.
+- **@GlooshSl (Release Lead):** координация планов ЛР1–ЛР16, генератор данных, релизные записки, теги и манифесты.
+- **@Z0rko32:** валидатор данных, стадии конвейера `students/`, модели и тесты.
+- **@kerty0:** окружение, зависимости, контракты данных, тесты API и сборки.
+- **@Vikabh:** карточки данных/модели, ADR, анализ рисков и отчёты.
