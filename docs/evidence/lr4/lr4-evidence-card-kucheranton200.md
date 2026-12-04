@@ -4,8 +4,8 @@
 **Команда:** team-2  
 **Репозиторий:** https://github.com/kucheranton200/T26_MLOps  
 **Ветки:** `lr4-base`, `lab4/gitignore-mlflow`, `lab4/compare-runs`  
-**Issues:** [#62](https://github.com/kucheranton200/T26_MLOps/issues/62), [#63](https://github.com/kucheranton200/T26_MLOps/issues/63), [#90](https://github.com/kucheranton200/T26_MLOps/issues/90)  
-**Pull Requests:** [#64](https://github.com/kucheranton200/T26_MLOps/pull/64), PR для `lab4/compare-runs`  
+**Issues:** [#62](https://github.com/kucheranton200/T26_MLOps/issues/62), [#63](https://github.com/kucheranton200/T26_MLOps/issues/63), [#90](https://github.com/kucheranton200/T26_MLOps/issues/90), [#93](https://github.com/kucheranton200/T26_MLOps/issues/93)  
+**Pull Requests:** [#64](https://github.com/kucheranton200/T26_MLOps/pull/64), [#91](https://github.com/kucheranton200/T26_MLOps/pull/91)  
 **Тег:** `lr4-v1` _(ставится координатором @GlooshSl после слияния всех PR ЛР4)_
 
 ---
@@ -16,7 +16,8 @@
 |---|---|---|---|
 | Ветка `lr4-base` | `lr4-base` (от `c0283a6`) | [#62](https://github.com/kucheranton200/T26_MLOps/issues/62) | Базовая ветка до слияния плана ЛР4 (не удаляется и не двигается) |
 | `.gitignore` для MLflow | `.gitignore` | [#63](https://github.com/kucheranton200/T26_MLOps/issues/63) / [#64](https://github.com/kucheranton200/T26_MLOps/pull/64) | Исключены `mlflow.db`, `mlruns/`, `mlartifacts/`, `students/reports/run.json` |
-| Скрипт сравнения запусков и бутстреп | `scripts/compare_runs.py`, `tests/test_compare_runs.py` | [#90](https://github.com/kucheranton200/T26_MLOps/issues/90) | Запрос `mlflow.search_runs`, 1000-повторный бутстреп 95%-интервалов `macro_f1` и `f1_dropout`, парный бутстреп разности (`late - early`), Markdown-отчёт |
+| Скрипт сравнения запусков и бутстреп | `scripts/compare_runs.py`, `tests/test_compare_runs.py` | [#90](https://github.com/kucheranton200/T26_MLOps/issues/90) / [#91](https://github.com/kucheranton200/T26_MLOps/pull/91) | Запрос `mlflow.search_runs`, 1000-повторный бутстреп 95%-интервалов `macro_f1` и `f1_dropout`, парный бутстреп разности (`late - early`), Markdown-отчёт |
+| Повтор лучшего запуска на чистом клоне | — | [#93](https://github.com/kucheranton200/T26_MLOps/issues/93) | Проверка воспроизводимости `dvc repro students/dvc.yaml`, `dvc status`, `git ls-files --eol` и совпадения `macro_f1` |
 
 ---
 
@@ -33,9 +34,9 @@
 
 ---
 
-## 3. Сквозной прогон на `data/students_sample.csv` (с временным моком конфига)
+## 3. Сквозной прогон и повтор лучшего запуска (с временным моком конфига)
 
-Так как на момент выполнения задачи файлы `students/params.yaml` и `students/dvc.yaml` (задача `@kerty0`) ещё не влиты в `main`, сквозной прогон `compare_runs.py` выполнен во временной директории `/tmp/lr4_mock_run` с локальным моком параметров `params` на реальном наборе `data/students_sample.csv` (`data_sha256`: `0c383e205124527cde0931896b8df7b67e8d33dbc799ea0b2b1d7cad2220c64c`) и реальных модулях `mlops_project.students.{preprocess,split_data,train,evaluate}`:
+Так как на момент выполнения задачи файлы `students/params.yaml` и `students/dvc.yaml` (задача `@kerty0`) ещё не влиты в `main`, сквозной прогон `compare_runs.py` и повтор лучшего запуска на чистом клоне выполнены во временных директориях с локальным моком `students/params.yaml` и `students/dvc.yaml` на реальном наборе `data/students_sample.csv` (`data_sha256`: `0c383e205124527cde0931896b8df7b67e8d33dbc799ea0b2b1d7cad2220c64c`):
 
 ```text
 ### Сравнение запусков (MLflow + бутстреп по тесту)
@@ -57,10 +58,7 @@
 | F1 Dropout | 0.885 | 1.000 | +0.115 | [+0.061; +0.184] | 0.123 | Да |
 ```
 
-Повтор лучшего запуска через `dvc repro students/dvc.yaml` на чистом клоне будет дополнительно подтверждён после слияния PR с `students/dvc.yaml` и `students/params.yaml`.
-
----
-
-## 4. Использование ИИ
-
-При разработке скрипта `scripts/compare_runs.py`, тестов `tests/test_compare_runs.py` и оформлении данной карточки использовался ИИ-ассистент; весь код проверен линтером `ruff`, тестами `pytest` и сквозным прогоном на `data/students_sample.csv`.
+На чистом клоне подтверждено:
+- `dvc repro students/dvc.yaml` отрабатывает с нуля; повторный запуск пропускает все стадии (`Data and pipelines are up to date.`).
+- `dvc status students/dvc.yaml` пуст (`Data and pipelines are up to date.`).
+- `logreg-late-seed42` с собственным `mlflow.db` воспроизводит `macro_f1 = 0.988043` (`0.988 [0.970; 1.000]`).
