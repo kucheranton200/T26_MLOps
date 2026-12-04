@@ -1,0 +1,46 @@
+{
+  "policy_version": "1.0.0",
+  "project": "mlops-team2-project",
+  "variant": 10,
+  "model_name": "team-2-students-dropout-classifier",
+  "require_independent_approval": true,
+  "forbid_latest_tag": true,
+  "require_full_40char_sha": true,
+  "mandatory_gates": [
+    {
+      "id": "data_contract",
+      "description": "Students data contract validation (v2.0.0)",
+      "artifact": "data/students_contract.json"
+    },
+    {
+      "id": "point_in_time_features",
+      "description": "Point-in-time feature join audit (zero future/available-time leakage)",
+      "artifact": "reports/features/lr13-team-baseline/audit.json"
+    },
+    {
+      "id": "monitoring_decision",
+      "description": "Drift (PSI) and delayed-label monitoring baseline",
+      "artifact": "reports/monitoring/lr12-team-baseline.json"
+    },
+    {
+      "id": "responsible_ai",
+      "description": "Grouped metrics, F1 gap, and model card completeness check",
+      "artifact": "reports/governance/lr14-team-baseline.json"
+    },
+    {
+      "id": "capacity",
+      "description": "Load profile, latency SLO, and recovery verification",
+      "artifact": "reports/capacity/lr15-team-baseline.json"
+    },
+    {
+      "id": "model_card",
+      "description": "Completed model card with intended use and out-of-scope",
+      "artifact": "docs/model-card.md"
+    },
+    {
+      "id": "security",
+      "description": "Threat model, SECURITY.md, and runtime licenses inventory",
+      "artifact": "docs/security/threat-model.md"
+    }
+  ]
+}
