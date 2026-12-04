@@ -29,7 +29,7 @@ Windows PowerShell:
 python -m venv .venv
 .venv\Scripts\Activate.ps1
 python -m pip install --upgrade pip
-python -m pip install -e ".[dev]"
+python -m pip install -e ".[dev,tracking]"
 ```
 
 Linux или macOS:
@@ -38,7 +38,7 @@ Linux или macOS:
 python -m venv .venv
 source .venv/bin/activate
 python -m pip install --upgrade pip
-python -m pip install -e ".[dev]"
+python -m pip install -e ".[dev,tracking]"
 ```
 
 ## Проверки
