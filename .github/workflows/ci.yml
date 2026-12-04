@@ -3,22 +3,78 @@ name: CI
 on:
   push:
   pull_request:
+  workflow_dispatch:
 
 permissions:
   contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
 
 jobs:
   quality:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
       - uses: actions/setup-python@v7
         with:
           python-version: "3.12"
           cache: pip
       - run: python -m pip install --upgrade pip
       - run: python -m pip install -e ".[dev,tracking]"
-      - run: python -m ruff check .
-      - run: python -m mlops_project.validate_data --data data/flights_sample.csv --contract data/flights_contract.json --report reports/validation/lr2.json
-      - run: dvc repro
-      - run: python -m pytest -q
+      - name: Lint (ruff check)
+        run: python -m ruff check .
+      - name: Check formatting (ruff format)
+        run: python -m ruff format --check tests/test_ci_quality_gate.py
+      - name: Validate flights data contract
+        run: python -m mlops_project.validate_data --data data/flights_sample.csv --contract data/flights_contract.json --report reports/validation/lr2.json
+      - name: Validate students data contract
+        run: python -m mlops_project.validate_data --data data/students_sample.csv --contract data/students_contract.json --report reports/validation/ci.json
+      - name: Reproduce DVC pipeline
+        run: dvc repro
+      - name: Run tests (pytest + JUnit XML)
+        run: python -m pytest -q --junitxml=reports/tests/ci.xml
+      - name: Smoke training (students)
+        run: |
+          python - <<'EOF'
+          from pathlib import Path
+          from mlops_project.students.preprocess import DEFAULT_EARLY_FEATURES, preprocess
+          from mlops_project.students.split_data import split_data
+          from mlops_project.students.train import train
+
+          work = Path("/tmp/ci_students_smoke")
+          params = {
+              "features": {
+                  "config": "early",
+                  "early": list(DEFAULT_EARLY_FEATURES),
+                  "input_data": "data/students_sample.csv",
+                  "output_data": str(work / "processed" / "students.csv"),
+                  "target_col": "Target",
+              },
+              "split": {
+                  "input_data": str(work / "processed" / "students.csv"),
+                  "train_path": str(work / "split" / "X_train.csv"),
+                  "test_path": str(work / "split" / "X_test.csv"),
+                  "train_labels": str(work / "split" / "y_train.csv"),
+                  "test_labels": str(work / "split" / "y_test.csv"),
+                  "test_size": 0.2,
+                  "random_state": 42,
+              },
+              "train": {
+                  "X_train": str(work / "split" / "X_train.csv"),
+                  "y_train": str(work / "split" / "y_train.csv"),
+                  "model_path": str(work / "models" / "model.skops"),
+                  "model": "logreg",
+                  "logreg_c": 1.0,
+                  "seed": 42,
+              },
+          }
+          preprocess(params)
+          split_data(params)
+          model_path = train(params, use_mlflow=False)
+          assert model_path.exists(), f"Smoke training failed: {model_path} missing"
+          print(f"Smoke training OK -> {model_path}")
+          EOF
