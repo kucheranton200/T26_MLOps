@@ -1,0 +1,75 @@
+stages:
+  validate:
+    wdir: ..
+    cmd: >-
+      python -m mlops_project.validate_data
+      --data data/students_sample.csv
+      --contract data/students_contract.json
+      --report students/reports/validation.json
+    deps:
+      - src/mlops_project/validate_data.py
+      - data/students_sample.csv
+      - data/students_contract.json
+    params:
+      - students/params.yaml:
+          - validate
+    outs:
+      - students/reports/validation.json:
+          cache: false
+
+  preprocess:
+    wdir: ..
+    cmd: python -m mlops_project.students.preprocess --config students/params.yaml
+    deps:
+      - src/mlops_project/students/preprocess.py
+      - data/students_sample.csv
+    params:
+      - students/params.yaml:
+          - features
+    outs:
+      - students/data/processed/students.csv
+
+  split:
+    wdir: ..
+    cmd: python -m mlops_project.students.split_data --config students/params.yaml
+    deps:
+      - src/mlops_project/students/split_data.py
+      - students/data/processed/students.csv
+    params:
+      - students/params.yaml:
+          - split
+    outs:
+      - students/data/split/X_train.csv
+      - students/data/split/X_test.csv
+      - students/data/split/y_train.csv
+      - students/data/split/y_test.csv
+
+  train:
+    wdir: ..
+    cmd: python -m mlops_project.students.train --config students/params.yaml
+    deps:
+      - src/mlops_project/students/train.py
+      - students/data/split/X_train.csv
+      - students/data/split/y_train.csv
+    params:
+      - students/params.yaml:
+          - train
+    outs:
+      - students/models/model.skops
+
+  evaluate:
+    wdir: ..
+    cmd: python -m mlops_project.students.evaluate --config students/params.yaml
+    deps:
+      - src/mlops_project/students/evaluate.py
+      - students/models/model.skops
+      - students/data/split/X_test.csv
+      - students/data/split/y_test.csv
+    params:
+      - students/params.yaml:
+          - evaluate
+    outs:
+      - students/data/eval/test_predictions.csv
+    metrics:
+      - students/reports/metrics.json:
+          cache: false
