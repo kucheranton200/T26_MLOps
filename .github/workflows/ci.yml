@@ -21,4 +21,5 @@ jobs:
       - run: python -m ruff check .
       - run: python -m mlops_project.validate_data --data data/students_sample.csv --contract data/students_contract.json --report reports/validation/lr4.json
       - run: dvc repro
+      - run: dvc repro students/dvc.yaml
       - run: python -m pytest -q
