@@ -4,9 +4,9 @@
 **Команда:** team-2  
 **Репозиторий:** https://github.com/kucheranton200/T26_MLOps  
 **Ветка:** `lab5/zorko32-work`  
-**Базовый коммит main:** `8735ae2`  
+**Базовый коммит main:** `346386c`  
 **Issue:** [#97](https://github.com/kucheranton200/T26_MLOps/issues/97)  
-**Тег:** `lr5-v1` _(ставится координатором @GlooshSl после слияния всех PR ЛР5)_
+**Тег:** [`lr5-v1`](https://github.com/kucheranton200/T26_MLOps/releases/tag/lr5-v1)
 
 ---
 
@@ -29,7 +29,7 @@ python -m pytest -q
 
 - `ruff check .` — `All checks passed!`
 - `pytest tests/test_students_model_invariants.py -v` — `5 passed`
-- `pytest -q` — `55 passed` (все тесты изолированы через `tmp_path`, `data/students_sample.csv` используется только на чтение).
+- `pytest -q` — `62 passed` в итоговом `main` (все тесты изолированы через `tmp_path`, `data/students_sample.csv` используется только на чтение).
 
 ---
 
@@ -44,4 +44,4 @@ python -m pytest -q
   FAILED tests/test_students_model_invariants.py::test_model_features_order[early_features]
   AssertionError: feature names mismatch: expected ['Age', 'Gender', 'DaytimeAttendance', 'Scholarship', 'PrevGrade', 'AdmissionGrade'], got [...]
   ```
-- **Восстановление:** дефект не попадает в коммиты; после возврата исходного порядка признаков все 55 тестов проходят (`55 passed`).
+- **Восстановление:** дефект не попадает в коммиты; после возврата исходного порядка признаков итоговый набор из 62 тестов проходит (`62 passed`).
