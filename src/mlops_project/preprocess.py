@@ -1,4 +1,11 @@
-"""Preprocessing stage: clean raw data and create binary target label.
+"""Preprocessing stage: clean raw data and create target label.
+
+Supports two modes (driven by params.yaml):
+- threshold mode: binary label = 1 if target_col > target_threshold else 0
+  (used for e.g. flight-delay dataset with raw ArrDelay)
+- direct mode: label = target_col as-is, no transformation
+  (used for multiclass targets, e.g. student Target in {0, 1, 2}).
+  Enabled by omitting `target_threshold` or setting it to null.
 
 Usage:
     python -m mlops_project.preprocess --config params.yaml
@@ -24,15 +31,18 @@ def load_params(config_path: str | Path) -> dict:
 def preprocess(params: dict) -> None:
     """Run the preprocessing stage.
 
-    Reads raw CSV, applies cleaning rules, creates binary target
-    (1 if ArrDelay > threshold else 0) and writes processed CSV.
-    ArrDelay is NOT included in the output features to prevent leakage.
+    Reads raw CSV, applies cleaning rules, creates the target label
+    and writes processed CSV. The source target column is NOT included
+    in the output features to prevent leakage.
     """
     cfg = params["prepare"]
     input_path = Path(cfg["input_data"])
     output_path = Path(cfg["output_data"])
     target_col: str = cfg["target_col"]
-    threshold: int = int(cfg["target_threshold"])
+    # None => target used directly (multiclass), int => binary thresholding
+    target_threshold: int | None = cfg.get("target_threshold")
+    if target_threshold is not None:
+        target_threshold = int(target_threshold)
     feature_cols: list[str] = list(cfg["feature_cols"])
     drop_duplicates: bool = bool(cfg.get("drop_duplicates", True))
 
@@ -53,7 +63,7 @@ def preprocess(params: dict) -> None:
     if missing:
         sys.exit(f"ERROR: missing columns in input data: {missing}")
 
-    # Drop duplicates if configured
+    # Drop duplicates if configured (based on features + target)
     if drop_duplicates:
         seen: set[tuple] = set()
         unique_rows: list[dict] = []
@@ -64,12 +74,18 @@ def preprocess(params: dict) -> None:
                 unique_rows.append(row)
         rows = unique_rows
 
-    # Build processed records: features + binary label
-    # IMPORTANT: ArrDelay is NOT a feature — it is only used to derive the label.
+    # Build processed records: features + label
+    # IMPORTANT: target_col is NOT a feature — it is only used to derive the label.
     processed: list[dict] = []
     for row in rows:
         try:
-            label = 1 if int(row[target_col]) > threshold else 0
+            raw_target = int(row[target_col])
+            if target_threshold is None:
+                # Direct mode: keep multiclass target as-is
+                label = raw_target
+            else:
+                # Threshold mode: binary label
+                label = 1 if raw_target > target_threshold else 0
             record: dict[str, object] = {col: int(row[col]) for col in feature_cols}
             record["label"] = label
             processed.append(record)
@@ -92,6 +108,12 @@ def preprocess(params: dict) -> None:
 
     print(f"Preprocess: {len(processed)} rows -> {output_path}")
 
+    # Class distribution works for both binary and multiclass
+    class_counts: dict[int, int] = {}
+    for r in processed:
+        label = int(r["label"])
+        class_counts[label] = class_counts.get(label, 0) + 1
+
     # Write a brief summary alongside
     summary = {
         "stage": "preprocess",
@@ -100,9 +122,9 @@ def preprocess(params: dict) -> None:
         "rows_in": len(rows),
         "rows_out": len(processed),
         "target_col": target_col,
-        "threshold": threshold,
-        "positive_labels": sum(r["label"] for r in processed),
-        "negative_labels": sum(1 - r["label"] for r in processed),
+        "target_mode": "threshold" if target_threshold is not None else "direct",
+        "target_threshold": target_threshold,
+        "class_distribution": dict(sorted(class_counts.items())),
     }
     summary_path = output_path.parent / "preprocess_summary.json"
     with open(summary_path, "w", encoding="utf-8") as f:
