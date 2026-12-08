@@ -29,7 +29,7 @@ Windows PowerShell:
 python -m venv .venv
 .venv\Scripts\Activate.ps1
 python -m pip install --upgrade pip
-python -m pip install -e ".[dev]"
+python -m pip install -e ".[dev,tracking]"
 ```
 
 Linux или macOS:
@@ -38,7 +38,7 @@ Linux или macOS:
 python -m venv .venv
 source .venv/bin/activate
 python -m pip install --upgrade pip
-python -m pip install -e ".[dev]"
+python -m pip install -e ".[dev,tracking]"
 ```
 
 ## Проверки
@@ -68,7 +68,7 @@ python -m dvc repro
 ## Данные и проверка качества
 
 Происхождение, состав и ограничения набора: [docs/data-card.md](docs/data-card.md).
-Машинный контракт данных: [data/contract.json](data/contract.json).
+Машинный контракт данных: [data/students_contract.json](data/students_contract.json).
 
 Проверка данных (код завершения 0 только для корректного набора):
 

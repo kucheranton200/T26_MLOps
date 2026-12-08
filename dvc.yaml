@@ -2,30 +2,30 @@ stages:
   validate:
     cmd: >-
       python -m mlops_project.validate_data
-      --data data/flights_sample.csv
-      --contract data/contract.json
-      --report reports/validation/lr3.json
+      --data data/students_sample.csv
+      --contract data/students_contract.json
+      --report reports/validation/lr4.json
     deps:
       - src/mlops_project/validate_data.py
-      - data/flights_sample.csv
-      - data/contract.json
+      - data/students_sample.csv
+      - data/students_contract.json
     params:
       - params.yaml:
           - validate
     outs:
-      - reports/validation/lr3.json:
+      - reports/validation/lr4.json:
           cache: false
 
   preprocess:
     cmd: python -m mlops_project.preprocess --config params.yaml
     deps:
       - src/mlops_project/preprocess.py
-      - data/flights_sample.csv
+      - data/students_sample.csv
     params:
       - params.yaml:
           - prepare
     outs:
-      - data/processed/flights_processed.csv
+      - data/processed/students_processed.csv
       - data/processed/preprocess_summary.json:
           cache: false
 
@@ -33,7 +33,7 @@ stages:
     cmd: python -m mlops_project.split_data --config params.yaml
     deps:
       - src/mlops_project/split_data.py
-      - data/processed/flights_processed.csv
+      - data/processed/students_processed.csv
     params:
       - params.yaml:
           - split
