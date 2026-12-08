@@ -12,7 +12,7 @@ from mlops_project.validate_data import validate_data
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
 REFERENCE_DATA = REPO_ROOT / "data" / "flights_sample.csv"
-REFERENCE_CONTRACT = REPO_ROOT / "data" / "contract.json"
+REFERENCE_CONTRACT = REPO_ROOT / "data" / "flights_contract.json"
 
 
 def test_reference_dataset_validity():
