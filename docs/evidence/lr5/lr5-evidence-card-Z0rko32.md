@@ -4,7 +4,7 @@
 **Команда:** team-2  
 **Репозиторий:** https://github.com/kucheranton200/T26_MLOps  
 **Ветка:** `lab5/zorko32-work`  
-**Базовый коммит main:** `346386c`  
+**Базовый коммит main:** `346386c`
 **Issue:** [#97](https://github.com/kucheranton200/T26_MLOps/issues/97)  
 **Тег:** [`lr5-v1`](https://github.com/kucheranton200/T26_MLOps/releases/tag/lr5-v1)
 
