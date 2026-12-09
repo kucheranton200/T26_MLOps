@@ -12,7 +12,7 @@
 
 - Git
 - Python 3.12 (версия зафиксирована в `.python-version`)
-- Docker пока не требуется
+- Docker Engine и Docker Compose v2 нужны для контейнерной части ЛР6; проверки Python до сборки образа запускаются без Docker.
 
 ## Установка
 

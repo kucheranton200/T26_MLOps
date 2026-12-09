@@ -26,7 +26,8 @@
 ```
 
 - `ruff check .` — `All checks passed!`
-- `pytest -q --junitxml=reports/tests/lr5-pass.xml` — итоговый общий прогон `62 passed` (включая integration smoke-тесты).
+- `pytest -q --junitxml=/tmp/lr5-ci.xml` — личный прогон на момент выполнения PR: `53 passed` (включая 3 новых integration smoke-теста).
+- После объединения всех LR5 PR итоговый прогон составил `62 passed`; JUnit: `reports/tests/lr5-pass.xml`.
 - Все тесты изолированы через `tmp_path`, эталонные файлы `data/students_sample.csv` и `data/students_contract.json` используются только для чтения.
 
 ---
