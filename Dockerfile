@@ -69,6 +69,8 @@ COPY --from=quality /usr/local/lib/python3.12/site-packages/mlops_team2_project-
 
 COPY --from=quality --chown=10001:10001 \
      /build/students/models/model.skops /app/models/model.skops
+COPY --from=quality /build/data/students_contract.json /app/data/students_contract.json
+COPY --from=quality /build/students/params.yaml /app/students/params.yaml
 
 USER 10001:10001
 

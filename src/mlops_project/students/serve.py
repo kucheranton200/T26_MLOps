@@ -6,6 +6,7 @@ import hashlib
 import json
 import os
 import uuid
+import zipfile
 from dataclasses import dataclass
 from http import HTTPStatus
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -77,8 +78,8 @@ def _load_contract_bounds(
         col_cfg = columns.get(name)
         if not isinstance(col_cfg, dict):
             continue
-        min_v = col_cfg.get("min")
-        max_v = col_cfg.get("max")
+        min_v = col_cfg.get("minimum")
+        max_v = col_cfg.get("maximum")
         low = float(min_v) if min_v is not None else None
         high = float(max_v) if max_v is not None else None
         bounds[name] = (low, high)
@@ -138,7 +139,15 @@ def load_model_state(
                 feature_bounds=bounds,
             )
         model = sio.load(m_path, trusted=[])
-    except (OSError, ValueError, RuntimeError, KeyError, ImportError, AttributeError) as exc:
+    except (
+        OSError,
+        ValueError,
+        RuntimeError,
+        KeyError,
+        ImportError,
+        AttributeError,
+        zipfile.BadZipFile,
+    ) as exc:
         return ModelState(
             ready=False,
             reason=f"Failed to load skops model: {exc}",
