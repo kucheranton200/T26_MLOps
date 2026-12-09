@@ -11,9 +11,10 @@ import pytest
 from scripts.container_smoke import run_smoke, validate_predict_response
 
 
-def test_validate_predict_response_accepts_valid_payload() -> None:
+@pytest.mark.parametrize("predicted_class", [0, 1, 2, "Dropout", "Enrolled", "Graduate"])
+def test_validate_predict_response_accepts_valid_payload(predicted_class) -> None:
     body = {
-        "predicted_class": 2,
+        "predicted_class": predicted_class,
         "probabilities": {"Dropout": 0.1, "Enrolled": 0.2, "Graduate": 0.7},
         "model_version": "early-abc123",
         "request_id": "req-001",
@@ -25,6 +26,7 @@ def test_validate_predict_response_accepts_valid_payload() -> None:
     ("mutator", "match"),
     [
         (lambda b: b.update({"predicted_class": 5}), "predicted_class"),
+        (lambda b: b.update({"predicted_class": True}), "predicted_class"),
         (lambda b: b["probabilities"].update({"Dropout": 1.2}), "out of"),
         (lambda b: b["probabilities"].update({"Graduate": 0.5}), "sum"),
         (lambda b: b.update({"request_id": ""}), "request_id"),
@@ -32,6 +34,7 @@ def test_validate_predict_response_accepts_valid_payload() -> None:
     ],
     ids=[
         "invalid_class",
+        "bool_class",
         "prob_above_one",
         "sum_not_one",
         "empty_request_id",

@@ -81,8 +81,17 @@ def wait_for_readyz(
 def validate_predict_response(body: dict[str, Any]) -> None:
     """Validate /predict response schema, probabilities range, and sum == 1.0."""
     predicted_class = body.get("predicted_class")
-    if predicted_class not in (0, 1, 2):
-        raise ValueError(f"Invalid predicted_class: {predicted_class!r} (expected 0, 1, or 2)")
+    valid_class = not isinstance(predicted_class, bool) and predicted_class in (
+        0,
+        1,
+        2,
+        *EXPECTED_CLASSES,
+    )
+    if not valid_class:
+        raise ValueError(
+            f"Invalid predicted_class: {predicted_class!r} "
+            f"(expected one of {EXPECTED_CLASSES} or 0, 1, 2)"
+        )
 
     probs = body.get("probabilities")
     if not isinstance(probs, dict):
