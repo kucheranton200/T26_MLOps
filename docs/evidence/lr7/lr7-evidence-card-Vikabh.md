@@ -5,6 +5,7 @@
 **Репозиторий:** https://github.com/kucheranton200/T26_MLOps  
 **Ветка:** `lab7/Vikabh-work`  
 **Issue:** [#139](https://github.com/kucheranton200/T26_MLOps/issues/139)  
+**PR:** [#141](https://github.com/kucheranton200/T26_MLOps/pull/141)
 **Ревью коллеги:** [Ревью PR #101 (@kucheranton200)](https://github.com/kucheranton200/T26_MLOps/pull/101#pullrequestreview-6267266672)  
 **Тег:** `lr7-v1` *(ставится координатором @GlooshSl после слияния всех PR ЛР7)*  
 **Image ID / тег образа:** `[укажи sha256 или тег образа, если собирался]`
