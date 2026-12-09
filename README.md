@@ -118,3 +118,13 @@ tests/          тесты
 ## Как работать с репозиторием
 
 Правила веток, commit, pull request и review: [CONTRIBUTING.md](CONTRIBUTING.md).
+
+## Непрерывная интеграция (CI) и Quality Gates (ЛР8)
+
+Пайплайн описан в `.github/workflows/ci.yml` и запускается при `pull_request`, `push` в `main` и вручную через `workflow_dispatch` (триггер `pull_request_target` не используется).
+
+- **Права и конкурентность:** заданы минимальные права `permissions: contents: read`, при checkout используется `persist-credentials: false`, а группа `concurrency` настроена на `github.workflow-{{ github.ref }}` с `cancel-in-progress: true`.
+- **Job `quality`:** выполняет checkout, установку зависимостей (`pip` с кэшем), `ruff check`, `ruff format --check`, валидацию `data/students_sample.csv` по `data/students_contract.json` (`reports/validation/ci.json`), `pytest` с выгрузкой JUnit XML (`reports/tests/ci.xml`), экспорт OpenAPI (`reports/openapi/ci-openapi.json`) и smoke training по `students/params.yaml`.
+- **Job `container` (`needs: quality`):** собирает образ с тегом `mlops-students-dropout:${{ github.sha }}` (без использования тега `latest`; публикация во внешний registry не выполняется).
+- **Диагностические артефакты:** при любом исходе (`if: always()`) сохраняется артефакт `diagnostics-${{ github.run_id }}` со сроком хранения 14 дней (`reports/validation/ci.json`, `reports/tests/ci.xml`, `reports/openapi/ci-openapi.json`) без секретов и ПДн.
+- **Защита ветки `main`:** в качестве обязательных проверок (`required status checks`) для `main` заданы `quality` и `container` (либо фиксируется ограничение тарифа репозитория, если правила ограничиваются планом).
