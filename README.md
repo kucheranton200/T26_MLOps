@@ -118,3 +118,24 @@ tests/          тесты
 ## Как работать с репозиторием
 
 Правила веток, commit, pull request и review: [CONTRIBUTING.md](CONTRIBUTING.md).
+
+## Сервис предсказаний и контракт API (ЛР7, версия `0.3.0`)
+
+Сервис (`src/mlops_project/students/serve.py`, порт `8080`, вариант 10 — «Отчисление студентов») работает с жёстким контрактом данных и единым форматом ошибок.
+
+### Эндпоинты и контракт
+- `GET /healthz` — проверка живости процесса.
+- `GET /readyz` — проверка готовности загруженной модели `skops`; при отсутствии модели возвращает `503` с `ErrorResponse` (`error_code="not_ready"`).
+- `POST /predict` — предсказание риска отчисления (`Dropout`, `Enrolled`, `Graduate`) по 6 целым признакам ранней конфигурации (`Age`, `Gender`, `DaytimeAttendance`, `Scholarship`, `PrevGrade`, `AdmissionGrade`) без неизвестных полей (`extra="forbid"`), без неявного приведения типов (`strict=True`, строки `"19"`, `bool` и `float` отклоняются с `422`) и без признаков будущего (`Sem1*`, `Sem2*`, `Target`).
+- `GET /metrics` — базовые технические метрики процесса и запросов.
+- `GET /openapi.json` и `GET /docs` — спецификация OpenAPI версии `0.3.0` и Swagger UI.
+- Заголовок `X-Request-ID` возвращается в ответе и совпадает с полем `request_id` в теле ответа и ошибок (`422` и `503`).
+
+### Проверка OpenAPI и smoke-тестов
+Экспорт схемы OpenAPI и запуск проверок:
+
+```bash
+python scripts/export_openapi.py --output reports/openapi/lr7-openapi.json
+python -m ruff check .
+python -m pytest -q
+python scripts/api_contract_smoke.py --base-url [http://127.0.0.1:8080](http://127.0.0.1:8080) --output reports/api/lr7-contract-smoke.json
