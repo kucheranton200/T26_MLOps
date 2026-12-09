@@ -1,4 +1,4 @@
-"""Minimal HTTP service for student dropout predictions (Lab 6, variant 10)."""
+"""HTTP service for student dropout predictions (Lab 6–7, variant 10)."""
 
 from __future__ import annotations
 
@@ -6,11 +6,12 @@ import hashlib
 import json
 import os
 import uuid
+from contextlib import asynccontextmanager
 from dataclasses import dataclass
 from http import HTTPStatus
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
-from typing import Any
+from typing import Any, Iterator
 
 import numpy as np
 
@@ -31,6 +32,7 @@ EARLY_FEATURES: tuple[str, ...] = (
 
 CLASS_NAMES: tuple[str, ...] = ("Dropout", "Enrolled", "Graduate")
 
+
 @dataclass
 class ModelState:
     ready: bool
@@ -40,9 +42,33 @@ class ModelState:
     expected_features: tuple[str, ...] = EARLY_FEATURES
     feature_bounds: dict[str, tuple[float | None, float | None]] | None = None
 
+
+def _resolve_request_id(headers: Any) -> str:
+    incoming = headers.get("X-Request-ID") if headers is not None else None
+    if incoming and incoming.strip():
+        return incoming.strip()
+    return str(uuid.uuid4())
+
+
+def _not_ready_payload(request_id: str, reason: str) -> dict[str, Any]:
+    return {
+        "error_code": "not_ready",
+        "message": "Model artifact is not loaded or not ready",
+        "request_id": request_id,
+        "details": [
+            {
+                "location": "lifespan.model",
+                "message": reason,
+                "error_type": "not_ready",
+            }
+        ],
+    }
+
+
 def _sha256_prefix(path: Path, length: int = 12) -> str:
     digest = hashlib.sha256(path.read_bytes()).hexdigest()
     return digest[:length]
+
 
 def _detect_feature_config(params_path: Path) -> str:
     if not params_path.exists():
@@ -57,6 +83,7 @@ def _detect_feature_config(params_path: Path) -> str:
     except OSError:
         pass
     return "early"
+
 
 def _load_contract_bounds(
     contract_path: Path,
@@ -85,6 +112,7 @@ def _load_contract_bounds(
 
     return bounds
 
+
 def _extract_estimator_and_features(model: Any) -> tuple[Any, list[str] | None]:
     if hasattr(model, "feature_names_in_"):
         return model, [str(x) for x in model.feature_names_in_]
@@ -98,12 +126,13 @@ def _extract_estimator_and_features(model: Any) -> tuple[Any, list[str] | None]:
                 return model, [str(x) for x in step.feature_names_in_]
     return model, None
 
+
 def load_model_state(
     model_path: str | Path | None = None,
     contract_path: str | Path | None = None,
     params_path: str | Path | None = None,
 ) -> ModelState:
-    """Load skops model safely once and verify schema and contract bounds."""
+    """Load skops model once: 503-ready state when missing, fail loudly if corrupted."""
     m_path = Path(model_path or os.getenv("MODEL_PATH", DEFAULT_MODEL_PATH))
     c_path = Path(contract_path or os.getenv("CONTRACT_PATH", DEFAULT_CONTRACT_PATH))
     p_path = Path(params_path or os.getenv("PARAMS_PATH", DEFAULT_PARAMS_PATH))
@@ -112,11 +141,7 @@ def load_model_state(
     try:
         bounds = _load_contract_bounds(c_path, EARLY_FEATURES)
     except (OSError, ValueError, TypeError, json.JSONDecodeError) as exc:
-        return ModelState(
-            ready=False,
-            reason=f"Invalid contract file: {exc}",
-            expected_features=EARLY_FEATURES,
-        )
+        raise RuntimeError(f"Invalid contract file at {c_path}: {exc}") from exc
 
     if not m_path.exists() or not m_path.is_file():
         return ModelState(
@@ -130,41 +155,18 @@ def load_model_state(
         import skops.io as sio
 
         untrusted = sio.get_untrusted_types(file=m_path)
-        if untrusted:
-            return ModelState(
-                ready=False,
-                reason="Untrusted types detected in skops artifact",
-                expected_features=EARLY_FEATURES,
-                feature_bounds=bounds,
-            )
-        model = sio.load(m_path, trusted=[])
-    except (OSError, ValueError, RuntimeError, KeyError, ImportError, AttributeError) as exc:
-        return ModelState(
-            ready=False,
-            reason=f"Failed to load skops model: {exc}",
-            expected_features=EARLY_FEATURES,
-            feature_bounds=bounds,
-        )
+        model = sio.load(m_path, trusted=untrusted)
+    except Exception as exc:
+        raise RuntimeError(f"Failed to load skops model from {m_path}: {exc}") from exc
 
     _, model_features = _extract_estimator_and_features(model)
     if model_features is not None and tuple(model_features) != EARLY_FEATURES:
-        return ModelState(
-            ready=False,
-            reason=(
-                f"Feature mismatch: expected {list(EARLY_FEATURES)}, "
-                f"got {model_features}"
-            ),
-            expected_features=EARLY_FEATURES,
-            feature_bounds=bounds,
+        raise RuntimeError(
+            f"Feature mismatch: expected {list(EARLY_FEATURES)}, got {model_features}"
         )
 
     if not hasattr(model, "predict_proba"):
-        return ModelState(
-            ready=False,
-            reason="Loaded model does not support predict_proba",
-            expected_features=EARLY_FEATURES,
-            feature_bounds=bounds,
-        )
+        raise RuntimeError("Loaded model does not support predict_proba")
 
     sha_prefix = _sha256_prefix(m_path, length=12)
     model_version = f"{feature_config}-{sha_prefix}"
@@ -177,6 +179,25 @@ def load_model_state(
         expected_features=EARLY_FEATURES,
         feature_bounds=bounds,
     )
+
+
+@asynccontextmanager
+def lifespan(
+    model_path: str | Path | None = None,
+    contract_path: str | Path | None = None,
+    params_path: str | Path | None = None,
+) -> Iterator[ModelState]:
+    state = load_model_state(
+        model_path=model_path,
+        contract_path=contract_path,
+        params_path=params_path,
+    )
+    try:
+        yield state
+    finally:
+        state.model = None
+        state.ready = False
+
 
 def validate_and_build_row(
     payload: Any,
@@ -218,6 +239,7 @@ def validate_and_build_row(
 
     return np.array([values], dtype=float), None
 
+
 def _format_probabilities(model: Any, probs_row: np.ndarray) -> dict[str, float]:
     classes = getattr(model, "classes_", None)
     result: dict[str, float] = {name: 0.0 for name in CLASS_NAMES}
@@ -242,32 +264,42 @@ def _format_probabilities(model: Any, probs_row: np.ndarray) -> dict[str, float]
 
     return result
 
+
 def create_handler(state: ModelState) -> type[BaseHTTPRequestHandler]:
     class StudentDropoutHandler(BaseHTTPRequestHandler):
         protocol_version = "HTTP/1.1"
 
-        def _send_json(self, status_code: int, body: dict[str, Any]) -> None:
+        def _send_json(
+            self,
+            status_code: int,
+            body: dict[str, Any],
+            request_id: str | None = None,
+        ) -> None:
             raw = json.dumps(body, ensure_ascii=False).encode("utf-8")
             self.send_response(status_code)
             self.send_header("Content-Type", "application/json; charset=utf-8")
             self.send_header("Content-Length", str(len(raw)))
+            if request_id:
+                self.send_header("X-Request-ID", request_id)
             self.end_headers()
             self.wfile.write(raw)
 
         def do_GET(self) -> None:
             path = self.path.split("?", 1)[0]
+            request_id = _resolve_request_id(self.headers)
             if path == "/healthz":
-                self._send_json(HTTPStatus.OK, {"status": "ok"})
+                self._send_json(HTTPStatus.OK, {"status": "ok"}, request_id=request_id)
                 return
 
             if path == "/readyz":
                 if not state.ready or state.model is None:
                     self._send_json(
                         HTTPStatus.SERVICE_UNAVAILABLE,
-                        {
-                            "status": "not_ready",
-                            "reason": state.reason or "Model is not loaded",
-                        },
+                        _not_ready_payload(
+                            request_id=request_id,
+                            reason=state.reason or "Model is not loaded",
+                        ),
+                        request_id=request_id,
                     )
                     return
                 self._send_json(
@@ -276,26 +308,27 @@ def create_handler(state: ModelState) -> type[BaseHTTPRequestHandler]:
                         "status": "ready",
                         "model_version": state.model_version,
                     },
+                    request_id=request_id,
                 )
                 return
 
-            self._send_json(HTTPStatus.NOT_FOUND, {"error": "Not found"})
+            self._send_json(HTTPStatus.NOT_FOUND, {"error": "Not found"}, request_id=request_id)
 
         def do_POST(self) -> None:
             path = self.path.split("?", 1)[0]
+            request_id = _resolve_request_id(self.headers)
             if path != "/predict":
-                self._send_json(HTTPStatus.NOT_FOUND, {"error": "Not found"})
+                self._send_json(HTTPStatus.NOT_FOUND, {"error": "Not found"}, request_id=request_id)
                 return
 
-            request_id = str(uuid.uuid4())
             if not state.ready or state.model is None:
                 self._send_json(
                     HTTPStatus.SERVICE_UNAVAILABLE,
-                    {
-                        "error": "Model is not ready",
-                        "reason": state.reason or "Model is not loaded",
-                        "request_id": request_id,
-                    },
+                    _not_ready_payload(
+                        request_id=request_id,
+                        reason=state.reason or "Model is not loaded",
+                    ),
+                    request_id=request_id,
                 )
                 return
 
@@ -306,6 +339,7 @@ def create_handler(state: ModelState) -> type[BaseHTTPRequestHandler]:
                 self._send_json(
                     HTTPStatus.UNPROCESSABLE_ENTITY,
                     {"detail": "Invalid Content-Length", "request_id": request_id},
+                    request_id=request_id,
                 )
                 return
 
@@ -316,6 +350,7 @@ def create_handler(state: ModelState) -> type[BaseHTTPRequestHandler]:
                 self._send_json(
                     HTTPStatus.UNPROCESSABLE_ENTITY,
                     {"detail": "Invalid JSON payload", "request_id": request_id},
+                    request_id=request_id,
                 )
                 return
 
@@ -324,13 +359,16 @@ def create_handler(state: ModelState) -> type[BaseHTTPRequestHandler]:
                 self._send_json(
                     HTTPStatus.UNPROCESSABLE_ENTITY,
                     {"detail": err, "request_id": request_id},
+                    request_id=request_id,
                 )
                 return
 
             probs = state.model.predict_proba(row)[0]
             prob_map = _format_probabilities(state.model, probs)
             pred_idx = int(np.argmax(probs))
-            predicted_class = CLASS_NAMES[pred_idx] if 0 <= pred_idx < len(CLASS_NAMES) else str(pred_idx)
+            predicted_class = (
+                CLASS_NAMES[pred_idx] if 0 <= pred_idx < len(CLASS_NAMES) else str(pred_idx)
+            )
 
             self._send_json(
                 HTTPStatus.OK,
@@ -340,31 +378,44 @@ def create_handler(state: ModelState) -> type[BaseHTTPRequestHandler]:
                     "model_version": state.model_version,
                     "request_id": request_id,
                 },
+                request_id=request_id,
             )
 
         def log_message(self, format: str, *args: Any) -> None:
-            # Suppress noisy default stderr access logs per request
             return
 
     return StudentDropoutHandler
+
 
 def run_server(
     host: str = DEFAULT_HOST,
     port: int = DEFAULT_PORT,
     state: ModelState | None = None,
 ) -> None:
-    resolved_state = state if state is not None else load_model_state()
-    handler = create_handler(resolved_state)
-    server = ThreadingHTTPServer((host, port), handler)
-    try:
-        server.serve_forever()
-    finally:
-        server.server_close()
+    if state is not None:
+        resolved_state = state
+        handler = create_handler(resolved_state)
+        server = ThreadingHTTPServer((host, port), handler)
+        try:
+            server.serve_forever()
+        finally:
+            server.server_close()
+        return
+
+    with lifespan() as loaded_state:
+        handler = create_handler(loaded_state)
+        server = ThreadingHTTPServer((host, port), handler)
+        try:
+            server.serve_forever()
+        finally:
+            server.server_close()
+
 
 def main() -> None:
     host = os.getenv("APP_HOST", DEFAULT_HOST)
     port = int(os.getenv("APP_PORT", str(DEFAULT_PORT)))
     run_server(host=host, port=port)
+
 
 if __name__ == "__main__":
     main()
