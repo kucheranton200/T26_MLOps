@@ -1,5 +1,3 @@
-from future import annotations
-
 import json
 from datetime import UTC, datetime
 from pathlib import Path
