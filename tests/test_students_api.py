@@ -130,8 +130,8 @@ def test_not_ready_returns_503_while_healthz_stays_200(tmp_path: Path) -> None:
 
         status, ready = _http_request(f"{base_url}/readyz")
         assert status == 503
-        assert ready["status"] == "not_ready"
-        assert ready["reason"]
+        assert ready["error_code"] == "not_ready"
+        assert ready["message"]
 
         raw = json.dumps(SAMPLE_PAYLOAD).encode("utf-8")
         status, err = _http_request(f"{base_url}/predict", method="POST", body=raw)
