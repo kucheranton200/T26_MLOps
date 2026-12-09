@@ -119,12 +119,26 @@ tests/          тесты
 
 Правила веток, commit, pull request и review: [CONTRIBUTING.md](CONTRIBUTING.md).
 
-## Непрерывная интеграция (CI) и Quality Gates (ЛР8)
+---
 
-Пайплайн описан в `.github/workflows/ci.yml` и запускается при `pull_request`, `push` в `main` и вручную через `workflow_dispatch` (триггер `pull_request_target` не используется).
+## Результаты сравнения (ЛР4, вариант 10 — «Отчисление студентов»)
 
-- **Права и конкурентность:** заданы минимальные права `permissions: contents: read`, при checkout используется `persist-credentials: false`, а группа `concurrency` настроена на `github.workflow-{{ github.ref }}` с `cancel-in-progress: true`.
-- **Job `quality`:** выполняет checkout, установку зависимостей (`pip` с кэшем), `ruff check`, `ruff format --check`, валидацию `data/students_sample.csv` по `data/students_contract.json` (`reports/validation/ci.json`), `pytest` с выгрузкой JUnit XML (`reports/tests/ci.xml`), экспорт OpenAPI (`reports/openapi/ci-openapi.json`) и smoke training по `students/params.yaml`.
-- **Job `container` (`needs: quality`):** собирает образ с тегом `mlops-students-dropout:${{ github.sha }}` (без использования тега `latest`; публикация во внешний registry не выполняется).
-- **Диагностические артефакты:** при любом исходе (`if: always()`) сохраняется артефакт `diagnostics-${{ github.run_id }}` со сроком хранения 14 дней (`reports/validation/ci.json`, `reports/tests/ci.xml`, `reports/openapi/ci-openapi.json`) без секретов и ПДн.
-- **Защита ветки `main`:** в качестве обязательных проверок (`required status checks`) для `main` заданы `quality` и `container` (либо фиксируется ограничение тарифа репозитория, если правила ограничиваются планом).
+### Условия и точка отсчёта
+* **Основная метрика:** `macro-F1` (дополнительно логируются `f1_dropout`, `f1_enrolled`, `f1_graduate`; `weighted-F1` используется только справочно).
+* **Точка отсчёта (baseline):** константный прогноз мажоритарного класса (`Graduate`, доля $p = 0{,}573$), теоретическое значение `macro-F1` $\approx 0{,}243$.
+* **Оценка разброса:** бутстреп по тестовой выборке (**1000 повторов** с возвращением), 95 %-й доверительный интервал и парная разность между конфигурациями.
+* **Число попыток / запусков в эксперименте (`student-dropout`):** 3 запуска (`baseline-majority-seed42`, `logreg-early-seed42`, `logreg-late-seed42`) на единой версии данных `data/students_sample.csv` (SHA-256 `3128fe6b8c6e7cd67d34597fe14b87312a56461a2531585d8f6bf285e849eadb`).
+
+### Таблица сравнения конфигураций
+
+| Вариант / запуск | Конфигурация признаков (`prediction_moment`) | `macro-F1` (95 % ДИ) | `f1_dropout` | `f1_enrolled` | `f1_graduate` | `weighted-F1` (справочно) |
+|---|---|---|---|---|---|---|
+| `baseline-majority-seed42` | baseline (`none`) | `0.243` (`[0.228; 0.259]`) | `0.000` | `0.000` | `0.730` | `0.420` |
+| `logreg-early-seed42` | ранняя (`enrollment`) | `0.739` (`[0.680; 0.793]`) | `0.885` | `0.468` | `0.863` | `0.813` |
+| `logreg-late-seed42` | поздняя (`after_sem2`) | `0.988` (`[0.970; 1.000]`) | `1.000` | `0.971` | `0.993` | `0.992` |
+
+Парная разность (`late` минус `early`) по `macro-F1` (95 % ДИ): `0.251` (`[0.195; 0.310]`, ширина интервала `0.115`).
+
+### Два вывода по результатам сравнения
+1. **Лучшее качество:** наибольший `macro-F1` показала конфигурация `logreg-late-seed42` (`0.988`, 95 % ДИ `[0.970; 1.000]`) против `0.739` у `logreg-early-seed42` и `0.243` у `baseline-majority-seed42`. Парная разница `late` минус `early` составляет `0.251` (95 % ДИ `[0.195; 0.310]`) и **превышает** ширину 95 %-го бутстреп-интервала разницы (`0.115`), то есть выигрыш поздней конфигурации устойчив относительно разброса оценки.
+2. **Пригодно для раннего сигнала:** **Ранняя конфигурация (`early`, признаки этапа `enrollment`)** — она опирается только на данные, доступные при зачислении студента, поэтому подходит для раннего выявления группы риска куратором (при этом по умолчанию в `main` закреплена ранняя конфигурация согласно ADR 0003, а поздняя конфигурация оценивается с учётом цены раннего прогноза).
