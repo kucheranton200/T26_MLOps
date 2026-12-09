@@ -1,12 +1,13 @@
-from __future__ import annotations
+from future import annotations
 
 import json
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
 import pandas as pd
-from prefect import flow, task
+from prefect import task
+
 
 def validate_stage(
     data_path: str | Path,
@@ -61,7 +62,7 @@ def validate_stage(
             errors.append(
                 {
                     "code": "minimum_rows_violated",
-                    "rows": int(len(df)),
+                    "rows": len(df),
                     "minimum_rows": min_rows,
                     "message": f"Row count {len(df)} is less than minimum_rows {min_rows}",
                 }
@@ -98,7 +99,11 @@ def validate_stage(
             col_type = spec.get("type")
             if col_type == "integer" and len(non_null) > 0:
                 non_int_mask = ~non_null.apply(
-                    lambda v: isinstance(v, (int, float)) and not isinstance(v, bool) and float(v).is_integer()
+                    lambda v: (
+                        isinstance(v, (int, float))
+                        and not isinstance(v, bool)
+                        and float(v).is_integer()
+                    )
                 )
                 if bool(non_int_mask.any()):
                     errors.append(
@@ -149,13 +154,13 @@ def validate_stage(
     passed = len(errors) == 0
     report: dict[str, Any] = {
         "stage": "validate",
-        "timestamp_utc": datetime.now(timezone.utc).isoformat(),
+        "timestamp_utc": datetime.now(UTC).isoformat(),
         "contract_version": contract.get("contract_version"),
         "dataset": contract.get("dataset"),
         "data_path": str(csv_file),
         "contract_path": str(contract_file),
-        "rows": int(len(df)) if df is not None else 0,
-        "columns": int(len(df.columns)) if df is not None else 0,
+        "rows": len(df) if df is not None else 0,
+        "columns": len(df.columns) if df is not None else 0,
         "passed": passed,
         "errors": errors,
     }
@@ -167,6 +172,7 @@ def validate_stage(
 
     return report
 
+
 @task(name="validate")
 def validate(
     data_path: str | Path,
@@ -175,15 +181,3 @@ def validate(
 ) -> dict[str, Any]:
     """Prefect task валидации без retries: при ошибке контракта падает сразу."""
     return validate_stage(data_path=data_path, contract_path=contract_path, run_dir=run_dir)
-
-name="student-dropout-training"
-def student_dropout_training(
-    data_path: str = "data/students_sample.csv",
-    contract_path: str = "data/students_contract.json",
-    run_dir: str = "reports/prefect/lr9-test",
-) -> dict[str, Any]:
-    """Базовый каркас flow для проверки стадии validate."""
-    return validate(data_path=data_path, contract_path=contract_path, run_dir=run_dir)
-
-if __name__ == "__main__":
-    student_dropout_training()
