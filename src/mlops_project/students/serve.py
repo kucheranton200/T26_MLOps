@@ -577,7 +577,130 @@ def create_app(
 
     return application
 
+def create_handler(state: ModelState | None = None):
+    """Create a stdlib BaseHTTPRequestHandler subclass backed by the service state."""
+    from http.server import BaseHTTPRequestHandler
 
+    active_state = state or ModelState(
+        ready=False,
+        model_name=_resolve_model_name(),
+        model_version=_resolve_model_version(
+            _detect_feature_config(Path(os.getenv("PARAMS_PATH", DEFAULT_PARAMS_PATH))),
+            Path(os.getenv("MODEL_PATH", DEFAULT_MODEL_PATH)),
+        ),
+        source_commit=_resolve_source_commit(),
+    )
+
+    class _ServiceHandler(BaseHTTPRequestHandler):
+        protocol_version = "HTTP/1.1"
+
+        def log_message(self, format: str, *args: Any) -> None:
+            return
+
+        def _send_bytes(self, status: int, content_type: str, body: bytes) -> None:
+            self.send_response(status)
+            self.send_header("Content-Type", content_type)
+            self.send_header("Content-Length", str(len(body)))
+            self.end_headers()
+            self.wfile.write(body)
+
+        def _handle(self, method: str) -> None:
+            parsed_path = self.path.split("?", 1)[0]
+            content_len = int(self.headers.get("Content-Length", "0") or "0")
+            raw_body = self.rfile.read(content_len) if content_len > 0 else b""
+
+            if method == "GET" and parsed_path == "/healthz":
+                payload = json.dumps({"status": "ok"}).encode("utf-8")
+                self._send_bytes(200, "application/json", payload)
+                return
+
+            if method == "GET" and parsed_path == "/readyz":
+                if not active_state.ready or active_state.model is None:
+                    PREDICTION_OUTCOMES_TOTAL.labels(outcome="not_ready").inc()
+                    payload = json.dumps(
+                        {
+                            "error_code": "not_ready",
+                            "message": "Model is not ready",
+                            "request_id": _resolve_request_id(self.headers),
+                            "details": [],
+                        }
+                    ).encode("utf-8")
+                    self._send_bytes(503, "application/json", payload)
+                    return
+                payload = json.dumps(
+                    {"status": "ready", "model_version": active_state.model_version}
+                ).encode("utf-8")
+                self._send_bytes(200, "application/json", payload)
+                return
+
+            if method == "GET" and parsed_path == "/metrics":
+                self._send_bytes(200, CONTENT_TYPE_LATEST, generate_latest())
+                return
+
+            if method == "POST" and parsed_path == "/predict":
+                req_id = _resolve_request_id(self.headers)
+                if not active_state.ready or active_state.model is None:
+                    PREDICTION_OUTCOMES_TOTAL.labels(outcome="not_ready").inc()
+                    payload = json.dumps(
+                        {
+                            "error_code": "not_ready",
+                            "message": "Model is not ready",
+                            "request_id": req_id,
+                            "details": [],
+                        }
+                    ).encode("utf-8")
+                    self._send_bytes(503, "application/json", payload)
+                    return
+
+                try:
+                    data = json.loads(raw_body.decode("utf-8"))
+                    req_model = PredictionRequest.model_validate(data)
+                    row, err = validate_and_build_row(req_model.model_dump(), active_state)
+                    if err or row is None:
+                        raise ValueError(err or "Invalid payload")
+                    probs = _format_probabilities(
+                        active_state.model,
+                        active_state.model.predict_proba(row)[0],
+                    )
+                    predicted_class = max(probs, key=probs.get)
+                    PREDICTION_OUTCOMES_TOTAL.labels(outcome=predicted_class).inc()
+                    resp = PredictionResponse(
+                        predicted_class=predicted_class,
+                        probabilities=Probabilities(**probs),
+                        model_version=active_state.model_version,
+                        request_id=req_id,
+                    )
+                    self._send_bytes(200, "application/json", resp.model_dump_json().encode("utf-8"))
+                except Exception as exc:  # noqa: BLE001
+                    PREDICTION_OUTCOMES_TOTAL.labels(outcome="validation_error").inc()
+                    payload = json.dumps(
+                        {
+                            "error_code": "validation_error",
+                            "message": str(exc),
+                            "request_id": req_id,
+                            "details": [],
+                        }
+                    ).encode("utf-8")
+                    self._send_bytes(422, "application/json", payload)
+                return
+
+            payload = json.dumps(
+                {
+                    "error_code": "not_found",
+                    "message": "Endpoint not found",
+                    "request_id": _resolve_request_id(self.headers),
+                    "details": [],
+                }
+            ).encode("utf-8")
+            self._send_bytes(404, "application/json", payload)
+
+        def do_GET(self) -> None:
+            self._handle("GET")
+
+        def do_POST(self) -> None:
+            self._handle("POST")
+
+    return _ServiceHandler
 app = create_app()
 
 
