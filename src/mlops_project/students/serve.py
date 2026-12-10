@@ -706,7 +706,7 @@ def create_handler(state: ModelState | None = None) -> type[BaseHTTPRequestHandl
                     try:
                         data = json.loads(raw_body.decode("utf-8"))
                         if not isinstance(data, dict):
-                            raise ValueError("Payload must be a JSON object")
+                            raise TypeError("Payload must be a JSON object")
                         req_model = PredictionRequest.model_validate(data)
                         row, err = validate_and_build_row(req_model.model_dump(), active_state)
                         if err or row is None:
