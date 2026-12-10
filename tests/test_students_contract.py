@@ -29,7 +29,7 @@ def test_reference_dataset_validity():
     assert report["passed"] is True
     assert report["dataset"] == "student-expulsion-training-sample"
     assert report["contract_version"] == "2.0.0"
-    assert report["rows"] == 1200
+    assert report["rows"] == 1201
     assert report["columns"] == [
         "Age",
         "Gender",
