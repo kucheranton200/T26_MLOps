@@ -248,11 +248,11 @@ docker compose down
 
 | Часть | Источник | Подтверждено | Следующее действие |
 |---|---|---|---|
-| Release lead / OpenAPI | Issue #143, Draft PR #75 | Экспортёр, риск-таблица, интеграция API и contract tests | Зафиксировать API commit; экспорт, реальный Docker smoke, negative case, документы до review |
+| Release lead / OpenAPI | Issue #143, Draft PR #75 | API commit f470d4d; OpenAPI совпала с реальным сервером, Docker smoke 4/4, negative case подтверждён; release note и карточка подготовлены | Проверить окончательный CI документов, независимый review и личные доказательства команды |
 | HTTP smoke | Issue #100, PR #101, HEAD 9dfb08a | Строковый класс, границы контракта, проверка версии, request и response headers; 7 целевых тестов passed | Повторить против реального API; текущий HEAD должен получить независимое review |
 | Lifecycle / compatibility | Issue #139, PR #141, HEAD da666e8 | Безопасный model_lifespan, отказ corrupted/untrusted, запуск и cleanup; 17 целевых тестов passed | Текущий HEAD требует review; в #75 подключён ASGI lifespan |
-| API contract | Интеграционное дополнение Release lead в #75 | FastAPI 0.3.0, Pydantic, строгие шесть полей, 200/422/503, X-Request-ID, JSON metrics | Полный quality, контейнер и review команды |
-| Contract tests | Интеграционное дополнение Release lead в #75 | TestClient + временный skops; типы, границы, неизвестные поля, ответы, OpenAPI, startup и request ID | Полный прогон и negative case; личный вклад других участников не заявляется |
+| API contract | Интеграционное дополнение Release lead в #75 | FastAPI 0.3.0; strict request, response/errors, X-Request-ID, metrics; реальный Compose healthy | Независимый review команды |
+| Contract tests | Интеграционное дополнение Release lead в #75 | Полный набор 170 passed локально и в Docker; negative case убранного 503 дал ожидаемое падение | Review; личный вклад других участников не заявляется |
 
 Текущая ветка #75 основана на lr6-v1; #101 и #141 включены обычными merge-коммитами
 для проверки совместного кандидата с сохранением авторства. Их исходные PR
