@@ -3,15 +3,22 @@ name: CI
 on:
   push:
   pull_request:
+  workflow_dispatch:
 
 permissions:
   contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
 
 jobs:
   quality:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
       - uses: actions/setup-python@v7
         with:
           python-version: "3.12"
@@ -23,3 +30,13 @@ jobs:
       - run: dvc repro
       - run: dvc repro students/dvc.yaml
       - run: python -m pytest -q --junitxml=reports/tests/lr5-ci.xml
+
+  container:
+    needs: quality
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - name: Build immutable image tag
+        run: docker build --tag mlops-students-dropout:${{ github.sha }} .
