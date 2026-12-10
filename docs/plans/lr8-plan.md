@@ -13,7 +13,7 @@
 - База #76 синхронизирована с принятым `main/lr6-v1` (`e76e3ff`). Неопубликованный кандидат ЛР7 не включён. После `lr7-v1` требуется обычная синхронизация с принятой базой и проверка совместимости; существующие ветки не нужно создавать заново.
 - Доступная часть #76: имена свежих validation/JUnit reports, upload по явному списку файлов, `if: always()`, 14 дней хранения, собственный controlled failure и проверка скачанного artifact, документы Release lead.
 - Полный положительный artifact (три файла), оба jobs и release evidence остаются открытыми: в базе ЛР6 нет `export_openapi.py`, полного workflow ЛР8 и `container`. Успешный промежуточный `quality` не означает готовность всей ЛР8.
-- В #103 есть основа quality job, но пока отсутствует OpenAPI export, а format check охватывает только `tests/test_ci_quality_gate.py`, не весь проект. Эти задачи остаются @kucheranton200; суженную проверку нельзя выдать за выполненный критерий.
+- В #103 есть основа quality job, но пока отсутствует OpenAPI export, а format check охватывает только `tests/test_ci_quality_gate.py`, не весь проект. На базе ЛР6 локальный `ruff 0.17.1 format --check .` подтвердил 17 требующих форматирования файлов (exit 1). Подготовка полного format gate остаётся @kucheranton200; суженную проверку нельзя выдать за выполненный критерий. После принятой ЛР7 состав изменений проверяется заново.
 - #153 содержит ADR, security report и карточку @Vikabh. Проверка фактического ruleset и соответствия README итоговому workflow остаётся её задачей; наличие описания не доказывает применение настройки.
 - Состояние runs, скачанных файлов и оставшихся критериев фиксируется в [отчёте диагностики](../reports/lr8-diagnostics.md), [карточке](../evidence/lr8/lr8-evidence-card-GlooshSl.md) и [черновике записки](../releases/lr8-v1.md).
 
@@ -40,14 +40,14 @@
 ### Что не входит в ЛР8
 
 - публикация образа в внешний container registry (GHCR / Docker Hub);
-- оркестрация обучения Prefect 3 (ЛР9);
-- MLflow Model Registry (ЛР10).
+- оркестрация обучения Prefect 3;
+- MLflow Model Registry.
 
 ### Что меняем и что нет
 
 | Категория | Что |
 |---|---|
-| Не меняем | Код сервиса ЛР7 (`serve.py`), конвейер `students/dvc.yaml`, данные и контракт (`data/students_*`), корневые файлы ЛР3, теги `lr3-v1`..`lr7-v1` |
+| Не меняем | Поведение сервиса ЛР7 (`serve.py`) и конвейеров, данные и контракт (`data/students_*`), исторические теги `lr3-v1`..`lr7-v1`. Владелец quality может включить необходимое форматирование без семантических изменений отдельным обозримым commit для полного format gate |
 | Изменяем по распределению ролей | `.github/workflows/ci.yml` (разделение на `quality` и `container`, `concurrency`, `workflow_dispatch`, upload artifacts), `README.md` (CI gates и required checks), `docs/adr/`, `.gitignore` (только свежие CI reports) |
 | Новое | `tests/test_ci_contract.py`, `docs/reports/lr8-ci-security.md`, `docs/releases/lr8-v1.md`, `docs/evidence/lr8/` |
 
@@ -153,7 +153,7 @@ Upload включает только три перечисленных пути,
 
 | День | Контрольное событие | Ответственные |
 |---|---|---|
-| **D1** | План ЛР8 влит, созданы issue | @GlooshSl, все |
+| **D1** | План ЛР8 согласован в #76, issue актуальны, база принята после `lr7-v1` | @GlooshSl, все |
 | **D2** | ADR, обновление `ci.yml` (`quality`, `container`, `artifacts`) | @Vikabh, @kucheranton200, @kerty0, @GlooshSl |
 | **D3** | `test_ci_contract.py`, правила защиты `main`, проверка artifact на зелёном run | @Z0rko32, @Vikabh, @GlooshSl |
 | **D4** | Индивидуальные failure/fix runs, ревью, релизная записка, evidence cards, тег `lr8-v1`, Draft PR ЛР9 | вся команда, @GlooshSl |

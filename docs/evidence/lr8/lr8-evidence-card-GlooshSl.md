@@ -33,8 +33,24 @@
 Причина: неверный тестовый инвариант, а не невалидный dataset.
 Исправление: вернуть 1200 отдельным commit, сохранить тест и все gates.
 
-Фактические отрицательный run, исправляющий commit, green run и artifact ID
-будут внесены после их выполнения. Наличие этого плана не считается доказательством run.
+| Этап | Commit / Actions | Проверенный результат |
+|---|---|---|
+| Предварительный positive | `9c1d92013b90af1f5330b942d03c286f63e074f9`, [run 48524033719](https://github.com/kucheranton200/T26_MLOps/actions/runs/48524033719) | 93 passed, artifact скачан |
+| Negative | `ddf0c72eae1d9742a15bd8df043bed576bf74320`, [run 48524419524](https://github.com/kucheranton200/T26_MLOps/actions/runs/48524419524) | Первый failed step — pytest, exit 1; 1 failed, 92 passed; upload success |
+| Fix | `e37e962ba9397634c76b60088c1820f8017b284e`, [run 48524834113](https://github.com/kucheranton200/T26_MLOps/actions/runs/48524834113) | Отдельный commit восстановил 1200; hosted 93 passed, artifact скачан и проверен |
+
+Из negative run скачан `diagnostics-48524419524-1`, artifact ID `16391974058`,
+срок хранения 14 дней (до 24.12.2026). JUnit содержит нужный node ID,
+`assert 1200 == 1201`, tests=93, failures=1, errors=0. Validation того же run
+успешна: данные не повреждены. В предварительном positive скачан
+`diagnostics-48524033719-1`, ID `16394326361`, 93 теста без failures/errors.
+Состав, точные timestamps и SHA256 файлов сохранены в отчёте диагностики.
+После fix скачан `diagnostics-48524834113-1`, ID `16392579584`: validation
+passed=true, JUnit tests=93, failures/errors/skipped=0. PR run
+[48524849062](https://github.com/kucheranton200/T26_MLOps/actions/runs/48524849062)
+также успешен на том же исправляющем commit. Тест полностью восстановлен,
+данные и проверки не отключались. Все три скачанных archive пока содержат только validation/JUnit по открытой зависимости
+OpenAPI; полный положительный результат остаётся незакрытым.
 
 ## 4. Инженерное решение и риск
 

@@ -43,10 +43,23 @@ OpenAPI report остаётся открытой зависимостью, а д
 
 ## 4. Проверки и evidence
 
-Run IDs, head SHA и проверенные файлы записываются в отчёт диагностики и
-индивидуальную карточку после фактического скачивания. Локальный pytest не
-подменяет hosted Actions. Неполный предварительный artifact не закрывает
-требование полного положительного pipeline.
+Предварительный hosted positive `9c1d920` /
+[48524033719](https://github.com/kucheranton200/T26_MLOps/actions/runs/48524033719):
+93 passed, validation/JUnit скачаны и проверены. Назначенный negative
+`ddf0c72` / [48524419524](https://github.com/kucheranton200/T26_MLOps/actions/runs/48524419524):
+pytest exit 1, **1 failed, 92 passed**, upload успешен, JUnit сохранён и прочитан.
+Исправление `e37e962` отдельным commit возвращает правильное ожидание строки,
+не меняя dataset. [Hosted fix 48524834113](https://github.com/kucheranton200/T26_MLOps/actions/runs/48524834113)
+успешен: **93 passed**, artifact `16392579584` скачан и проверен; PR run
+[48524849062](https://github.com/kucheranton200/T26_MLOps/actions/runs/48524849062)
+также успешен. Подробные artifact IDs,
+сроки хранения и хэши — в отчёте и карточке.
+
+Локально Ruff и 93 tests прошли, а целевой тест после fix прошёл повторно.
+Отдельный read-only `ruff 0.17.1 format --check .` выявил 17 файлов базы,
+требующих форматирования; это открытая задача владельца quality, не скрытая
+успешным lint. Неполный preliminary artifact и прежний quality workflow
+не закрывают требование всего положительного pipeline ЛР8.
 
 ## 5. Риски и оставшиеся критерии выпуска
 

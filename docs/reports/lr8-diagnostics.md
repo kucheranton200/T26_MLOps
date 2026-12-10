@@ -43,7 +43,68 @@ Dataset и его контракт не меняются. Ожидается п�
 Upload должен выполниться после падения и сохранить JUnit с этим node ID.
 Затем отдельный исправляющий commit возвращает ожидание 1200, не отключая тест.
 
-Результаты runs будут добавлены после выполнения и скачивания настоящих artifacts.
+Предварительный положительный run:
+[48524033719](https://github.com/kucheranton200/T26_MLOps/actions/runs/48524033719),
+push, commit `9c1d92013b90af1f5330b942d03c286f63e074f9`.
+PR run [48524044503](https://github.com/kucheranton200/T26_MLOps/actions/runs/48524044503)
+того же HEAD также успешен. Локально Ruff и 93 tests прошли (один warning MLflow/SQLAlchemy).
+
+Скачан artifact `diagnostics-48524033719-1`, ID `16394326361`, 2647 bytes в ZIP,
+создан `2026-12-10T10:22:20Z`, истекает `2026-12-24T10:22:20Z` (14 дней).
+Внутри ровно `validation/ci.json` (5128 bytes) и `tests/ci.xml` (11038 bytes).
+JSON: passed=true, 1200 строк, contract 2.0.0, все checks passed;
+SHA256 dataset совпал с фактическим CSV
+`0c383e205124527cde0931896b8df7b67e8d33dbc799ea0b2b1d7cad2220c64c`.
+JUnit: tests=93, failures/errors/skipped=0. Посторонних файлов, credential
+шаблонов и реальных персональных записей в проверенных reports не обнаружено;
+это проверка конкретных файлов, не универсальная гарантия secret scanning.
+
+| Файл положительного archive | SHA256 скачанного файла |
+|---|---|
+| `validation/ci.json` | `0b847e19e77db929f22d89b00eb99aeabce71a4e861b8d32a5ed095233942638` |
+| `tests/ci.xml` | `548cdeabba5dfdb92363772dd72747e7001fca3c4c91feaef0353428d4230613` |
+
+`openapi/ci-openapi.json` отсутствует по открытой зависимости раздела 2.
+
+Отрицательный commit: `ddf0c72eae1d9742a15bd8df043bed576bf74320`.
+[Push run 48524419524](https://github.com/kucheranton200/T26_MLOps/actions/runs/48524419524)
+и [PR run 48524429731](https://github.com/kucheranton200/T26_MLOps/actions/runs/48524429731)
+завершились failure. Первый упавший step — `Run tests (pytest + JUnit XML)`,
+exit code 1, **1 failed, 92 passed**; остальные gates до него успешны.
+`Upload diagnostic reports` после отказа **success**.
+
+Скачан `diagnostics-48524419524-1`, artifact ID `16391974058`, ZIP 2936 bytes.
+API возвращает created `2026-12-10T10:24:48Z`, expires `2026-12-24T10:24:47Z`
+(retention 14 дней; секундная разница timestamps сохранена как в API).
+В нём те же два разрешённых пути: validation по-прежнему passed=true, а
+JUnit содержит ровно один failure, classname `tests.test_students_contract`,
+name `test_reference_dataset_validity`, message **`assert 1200 == 1201`**;
+tests=93, failures=1, errors/skipped=0. Ошибка в ожидании теста, не в данных.
+
+| Файл отрицательного archive | Bytes | SHA256 скачанного файла |
+|---|---:|---|
+| `validation/ci.json` | 5128 | `0b847e19e77db929f22d89b00eb99aeabce71a4e861b8d32a5ed095233942638` |
+| `tests/ci.xml` | 11663 | `070da43d85338a66d6992486a4f300bf2c5721661ac58f1eec9bc95b53ad87d0` |
+
+Исправляющий commit `e37e962ba9397634c76b60088c1820f8017b284e` восстановил
+только ожидание 1200. Локальный повтор node ID: **1 passed**; Ruff успешен.
+Итоговый файл теста побайтно соответствует принятому main, dataset не изменён.
+Hosted fix подтверждён: [push 48524834113](https://github.com/kucheranton200/T26_MLOps/actions/runs/48524834113)
+и [PR 48524849062](https://github.com/kucheranton200/T26_MLOps/actions/runs/48524849062)
+успешны на `e37e962ba9397634c76b60088c1820f8017b284e`.
+Скачан `diagnostics-48524834113-1`, artifact ID `16392579584`, ZIP 2670 bytes.
+Created `2026-12-10T10:27:21Z`, expires `2026-12-24T10:27:20Z` по API.
+Проверены ровно два разрешённых файла: validation passed=true, 1200 строк,
+SHA dataset совпадает с CSV; JUnit tests=93, failures/errors/skipped=0.
+
+| Файл исправленного archive | Bytes | SHA256 скачанного файла |
+|---|---:|---|
+| `validation/ci.json` | 5128 | `0b847e19e77db929f22d89b00eb99aeabce71a4e861b8d32a5ed095233942638` |
+| `tests/ci.xml` | 11038 | `18aee60882c3582827e676b441ca858a9bc24f779cbc8ec9974506cf752a7c47` |
+
+Проверка конкретных скачанных файлов не выявила посторонних файлов или credential
+шаблонов. OpenAPI остаётся отдельной открытой зависимостью; этот успешный fix
+подтверждает индивидуальную цепочку pytest → upload → download, а не весь workflow ЛР8.
 
 ## 4. Как проверить скачанный artifact
 
