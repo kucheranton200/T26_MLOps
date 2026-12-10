@@ -13,6 +13,7 @@ import zipfile
 from collections.abc import AsyncIterator, Iterator
 from contextlib import asynccontextmanager, contextmanager
 from dataclasses import dataclass
+from http.server import BaseHTTPRequestHandler
 from pathlib import Path
 from typing import Any, Literal, Self
 
@@ -205,12 +206,34 @@ def _extract_estimator_and_features(model: Any) -> tuple[Any, list[str] | None]:
     return model, None
 
 
+def _not_ready_state(
+    *,
+    reason: str,
+    model_name: str,
+    model_version: str,
+    source_commit: str,
+    bounds: dict[str, tuple[float | None, float | None]],
+) -> ModelState:
+    state = ModelState(
+        ready=False,
+        reason=reason,
+        model=None,
+        model_name=model_name,
+        model_version=model_version,
+        source_commit=source_commit,
+        expected_features=EARLY_FEATURES,
+        feature_bounds=bounds,
+    )
+    _set_model_info_gauge(state)
+    return state
+
+
 def load_model_state(
     model_path: str | Path | None = None,
     contract_path: str | Path | None = None,
     params_path: str | Path | None = None,
 ) -> ModelState:
-    """Load skops model safely once: 503-ready state when missing, fail loudly if corrupted."""
+    """Load skops model safely once: 503-ready state when missing or corrupt."""
     m_path = Path(model_path or os.getenv("MODEL_PATH", DEFAULT_MODEL_PATH))
     c_path = Path(contract_path or os.getenv("CONTRACT_PATH", DEFAULT_CONTRACT_PATH))
     p_path = Path(params_path or os.getenv("PARAMS_PATH", DEFAULT_PARAMS_PATH))
@@ -226,24 +249,26 @@ def load_model_state(
         raise RuntimeError(f"Invalid contract file at {c_path}: {exc}") from exc
 
     if not m_path.exists() or not m_path.is_file():
-        state = ModelState(
-            ready=False,
+        return _not_ready_state(
             reason=f"Model file not found: {m_path}",
             model_name=model_name,
             model_version=model_version,
             source_commit=source_commit,
-            expected_features=EARLY_FEATURES,
-            feature_bounds=bounds,
+            bounds=bounds,
         )
-        _set_model_info_gauge(state)
-        return state
 
     try:
         import skops.io as sio
 
         untrusted = sio.get_untrusted_types(file=m_path)
         if untrusted:
-            raise RuntimeError("Untrusted types detected in skops artifact")
+            return _not_ready_state(
+                reason="Untrusted types detected in skops artifact",
+                model_name=model_name,
+                model_version=model_version,
+                source_commit=source_commit,
+                bounds=bounds,
+            )
         model = sio.load(m_path, trusted=[])
     except (
         OSError,
@@ -254,16 +279,32 @@ def load_model_state(
         AttributeError,
         zipfile.BadZipFile,
     ) as exc:
-        raise RuntimeError(f"Failed to load skops model: {exc}") from exc
+        return _not_ready_state(
+            reason=f"Failed to load skops model: {exc}",
+            model_name=model_name,
+            model_version=model_version,
+            source_commit=source_commit,
+            bounds=bounds,
+        )
 
     _, model_features = _extract_estimator_and_features(model)
     if model_features is not None and tuple(model_features) != EARLY_FEATURES:
-        raise RuntimeError(
-            f"Feature mismatch: expected {list(EARLY_FEATURES)}, got {model_features}"
+        return _not_ready_state(
+            reason=f"Feature mismatch: expected {list(EARLY_FEATURES)}, got {model_features}",
+            model_name=model_name,
+            model_version=model_version,
+            source_commit=source_commit,
+            bounds=bounds,
         )
 
     if not hasattr(model, "predict_proba"):
-        raise RuntimeError("Loaded model does not support predict_proba")
+        return _not_ready_state(
+            reason="Loaded model does not support predict_proba",
+            model_name=model_name,
+            model_version=model_version,
+            source_commit=source_commit,
+            bounds=bounds,
+        )
 
     state = ModelState(
         ready=True,
@@ -577,10 +618,9 @@ def create_app(
 
     return application
 
-def create_handler(state: ModelState | None = None):
-    """Create a stdlib BaseHTTPRequestHandler subclass backed by the service state."""
-    from http.server import BaseHTTPRequestHandler
 
+def create_handler(state: ModelState | None = None) -> type[BaseHTTPRequestHandler]:
+    """Create a stdlib BaseHTTPRequestHandler subclass backed by the service state."""
     active_state = state or ModelState(
         ready=False,
         model_name=_resolve_model_name(),
@@ -591,132 +631,4 @@ def create_handler(state: ModelState | None = None):
         source_commit=_resolve_source_commit(),
     )
 
-    class _ServiceHandler(BaseHTTPRequestHandler):
-        protocol_version = "HTTP/1.1"
-
-        def log_message(self, format: str, *args: Any) -> None:
-            return
-
-        def _send_bytes(self, status: int, content_type: str, body: bytes) -> None:
-            self.send_response(status)
-            self.send_header("Content-Type", content_type)
-            self.send_header("Content-Length", str(len(body)))
-            self.end_headers()
-            self.wfile.write(body)
-
-        def _handle(self, method: str) -> None:
-            parsed_path = self.path.split("?", 1)[0]
-            content_len = int(self.headers.get("Content-Length", "0") or "0")
-            raw_body = self.rfile.read(content_len) if content_len > 0 else b""
-
-            if method == "GET" and parsed_path == "/healthz":
-                payload = json.dumps({"status": "ok"}).encode("utf-8")
-                self._send_bytes(200, "application/json", payload)
-                return
-
-            if method == "GET" and parsed_path == "/readyz":
-                if not active_state.ready or active_state.model is None:
-                    PREDICTION_OUTCOMES_TOTAL.labels(outcome="not_ready").inc()
-                    payload = json.dumps(
-                        {
-                            "error_code": "not_ready",
-                            "message": "Model is not ready",
-                            "request_id": _resolve_request_id(self.headers),
-                            "details": [],
-                        }
-                    ).encode("utf-8")
-                    self._send_bytes(503, "application/json", payload)
-                    return
-                payload = json.dumps(
-                    {"status": "ready", "model_version": active_state.model_version}
-                ).encode("utf-8")
-                self._send_bytes(200, "application/json", payload)
-                return
-
-            if method == "GET" and parsed_path == "/metrics":
-                self._send_bytes(200, CONTENT_TYPE_LATEST, generate_latest())
-                return
-
-            if method == "POST" and parsed_path == "/predict":
-                req_id = _resolve_request_id(self.headers)
-                if not active_state.ready or active_state.model is None:
-                    PREDICTION_OUTCOMES_TOTAL.labels(outcome="not_ready").inc()
-                    payload = json.dumps(
-                        {
-                            "error_code": "not_ready",
-                            "message": "Model is not ready",
-                            "request_id": req_id,
-                            "details": [],
-                        }
-                    ).encode("utf-8")
-                    self._send_bytes(503, "application/json", payload)
-                    return
-
-                try:
-                    data = json.loads(raw_body.decode("utf-8"))
-                    req_model = PredictionRequest.model_validate(data)
-                    row, err = validate_and_build_row(req_model.model_dump(), active_state)
-                    if err or row is None:
-                        raise ValueError(err or "Invalid payload")
-                    probs = _format_probabilities(
-                        active_state.model,
-                        active_state.model.predict_proba(row)[0],
-                    )
-                    predicted_class = max(probs, key=probs.get)
-                    PREDICTION_OUTCOMES_TOTAL.labels(outcome=predicted_class).inc()
-                    resp = PredictionResponse(
-                        predicted_class=predicted_class,
-                        probabilities=Probabilities(**probs),
-                        model_version=active_state.model_version,
-                        request_id=req_id,
-                    )
-                    self._send_bytes(200, "application/json", resp.model_dump_json().encode("utf-8"))
-                except Exception as exc:  # noqa: BLE001
-                    PREDICTION_OUTCOMES_TOTAL.labels(outcome="validation_error").inc()
-                    payload = json.dumps(
-                        {
-                            "error_code": "validation_error",
-                            "message": str(exc),
-                            "request_id": req_id,
-                            "details": [],
-                        }
-                    ).encode("utf-8")
-                    self._send_bytes(422, "application/json", payload)
-                return
-
-            payload = json.dumps(
-                {
-                    "error_code": "not_found",
-                    "message": "Endpoint not found",
-                    "request_id": _resolve_request_id(self.headers),
-                    "details": [],
-                }
-            ).encode("utf-8")
-            self._send_bytes(404, "application/json", payload)
-
-        def do_GET(self) -> None:
-            self._handle("GET")
-
-        def do_POST(self) -> None:
-            self._handle("POST")
-
-    return _ServiceHandler
-app = create_app()
-
-
-def run_server(host: str = DEFAULT_HOST, port: int = DEFAULT_PORT) -> None:
-    import uvicorn
-
-    uvicorn.run(app, host=host, port=port)
-
-
-def main() -> None:
-    run_server(
-        host=os.getenv("APP_HOST", DEFAULT_HOST),
-        port=int(os.getenv("APP_PORT", str(DEFAULT_PORT))),
-    )
-
-
-if __name__ == "__main__":
-    main()
 
