@@ -89,22 +89,10 @@ def test_model_lifecycle_loads_once_and_releases_on_error(monkeypatch) -> None:
     assert state.ready is False
 
 
-def test_run_server_enters_model_lifecycle(monkeypatch) -> None:
-    state = ModelState(ready=True, model=object(), model_version="test")
-    monkeypatch.setattr(serve, "load_model_state", lambda **kwargs: state)
-    events = []
+def test_run_server_uses_asgi_app(monkeypatch) -> None:
+    import uvicorn
 
-    class Server:
-        def __init__(self, *args):
-            assert state.ready
-
-        def serve_forever(self):
-            events.append("serve")
-
-        def server_close(self):
-            events.append("close")
-
-    monkeypatch.setattr(serve, "ThreadingHTTPServer", Server)
-    serve.run_server()
-    assert events == ["serve", "close"]
-    assert not state.ready
+    calls = []
+    monkeypatch.setattr(uvicorn, "run", lambda app, **kwargs: calls.append((app, kwargs)))
+    serve.run_server(host="127.0.0.1", port=8081)
+    assert calls == [(serve.app, {"host": "127.0.0.1", "port": 8081})]

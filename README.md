@@ -162,5 +162,24 @@ tests/          тесты
 python scripts/export_openapi.py --output reports/openapi/lr7-openapi.json
 python -m ruff check .
 python -m pytest -q
-python scripts/api_contract_smoke.py --base-url [http://127.0.0.1:8080](http://127.0.0.1:8080) --output reports/api/lr7-contract-smoke.json
+python scripts/api_contract_smoke.py --base-url http://127.0.0.1:8080 --output reports/api/lr7-contract-smoke.json
 ```
+
+Установить зависимости для локальных проверок: `python -m pip install -e ".[dev,tracking]"`.
+Приложение доступно как `mlops_project.students.serve:app`; штатный запуск
+`python -m mlops_project.students.serve` использует Uvicorn, порт 8080.
+Для локальной модели задайте `MODEL_PATH=students/models/model.skops`;
+в Compose артефакт создаётся внутри стадии quality и переносится в runtime.
+
+Диапазоны API соответствуют контракту 2.0.0: Age 16–99, PrevGrade и
+AdmissionGrade 100–185; остальные три поля — целые 0/1. Тест OpenAPI сверяет
+эти ограничения с файлом контракта. `predicted_class` остаётся строкой.
+`/metrics` возвращает JSON-счётчик `requests_total`; Prometheus — этап ЛР11.
+X-Request-ID принимает 1–128 ASCII-символов `[A-Za-z0-9._:-]`, иначе создаётся UUID.
+
+Модель загружается один раз при ASGI startup и освобождается при shutdown.
+Отсутствующий файл даёт readiness/predict 503; повреждённый или содержащий
+недоверенные skops-типы артефакт останавливает запуск. JSON-ошибки не раскрывают
+пути файлов, входные значения и stack trace. Проверки TestClient используют
+временные модели без Docker и сетевого порта. Исторический mock-отчёт #101
+хранится отдельно в `reports/api/fixtures/` и не является runtime-доказательством.
