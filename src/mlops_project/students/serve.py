@@ -631,4 +631,175 @@ def create_handler(state: ModelState | None = None) -> type[BaseHTTPRequestHandl
         source_commit=_resolve_source_commit(),
     )
 
+    class _ServiceHandler(BaseHTTPRequestHandler):
+        protocol_version = "HTTP/1.1"
+
+        def log_message(self, format: str, *args: Any) -> None:
+            return
+
+        def _send_json(self, status: int, body: dict[str, Any]) -> None:
+            raw = json.dumps(body, ensure_ascii=False).encode("utf-8")
+            self.send_response(status)
+            self.send_header("Content-Type", "application/json")
+            self.send_header("Content-Length", str(len(raw)))
+            self.end_headers()
+            self.wfile.write(raw)
+
+        def _send_bytes(self, status: int, content_type: str, body: bytes) -> None:
+            self.send_response(status)
+            self.send_header("Content-Type", content_type)
+            self.send_header("Content-Length", str(len(body)))
+            self.end_headers()
+            self.wfile.write(body)
+
+        def _handle(self, method: str) -> None:
+            started_at = time.perf_counter()
+            req_id = _resolve_request_id(self.headers)
+            parsed_path = self.path.split("?", 1)[0]
+            route = parsed_path if parsed_path in KNOWN_ROUTES else "unmatched"
+            content_len = int(self.headers.get("Content-Length", "0") or "0")
+            raw_body = self.rfile.read(content_len) if content_len > 0 else b""
+
+            if method == "GET" and parsed_path == "/healthz":
+                status_code = 200
+                self._send_json(status_code, {"status": "ok"})
+            elif method == "GET" and parsed_path == "/readyz":
+                if not active_state.ready or active_state.model is None:
+                    PREDICTION_OUTCOMES_TOTAL.labels(outcome="not_ready").inc()
+                    status_code = 503
+                    self._send_json(
+                        status_code,
+                        {
+                            "status": "not_ready",
+                            "error_code": "not_ready",
+                            "message": "Model is not ready",
+                            "detail": "Model is not ready",
+                            "request_id": req_id,
+                            "details": [],
+                        },
+                    )
+                else:
+                    status_code = 200
+                    self._send_json(
+                        status_code,
+                        {"status": "ready", "model_version": active_state.model_version},
+                    )
+            elif method == "GET" and parsed_path == "/metrics":
+                status_code = 200
+                self._send_bytes(status_code, CONTENT_TYPE_LATEST, generate_latest())
+            elif method == "POST" and parsed_path == "/predict":
+                if not active_state.ready or active_state.model is None:
+                    PREDICTION_OUTCOMES_TOTAL.labels(outcome="not_ready").inc()
+                    status_code = 503
+                    self._send_json(
+                        status_code,
+                        {
+                            "status": "not_ready",
+                            "error_code": "not_ready",
+                            "message": "Model is not ready",
+                            "detail": "Model is not ready",
+                            "request_id": req_id,
+                            "details": [],
+                        },
+                    )
+                else:
+                    try:
+                        data = json.loads(raw_body.decode("utf-8"))
+                        if not isinstance(data, dict):
+                            raise ValueError("Payload must be a JSON object")
+                        req_model = PredictionRequest.model_validate(data)
+                        row, err = validate_and_build_row(req_model.model_dump(), active_state)
+                        if err or row is None:
+                            raise ValueError(err or "Invalid payload")
+                        probs = _format_probabilities(
+                            active_state.model,
+                            active_state.model.predict_proba(row)[0],
+                        )
+                        predicted_class = max(probs, key=probs.get)
+                        PREDICTION_OUTCOMES_TOTAL.labels(outcome=predicted_class).inc()
+                        resp = PredictionResponse(
+                            predicted_class=predicted_class,
+                            probabilities=Probabilities(**probs),
+                            model_version=active_state.model_version,
+                            request_id=req_id,
+                        )
+                        status_code = 200
+                        self._send_bytes(
+                            status_code,
+                            "application/json",
+                            resp.model_dump_json().encode("utf-8"),
+                        )
+                    except Exception as exc:  # noqa: BLE001
+                        PREDICTION_OUTCOMES_TOTAL.labels(outcome="validation_error").inc()
+                        status_code = 422
+                        self._send_json(
+                            status_code,
+                            {
+                                "status": "validation_error",
+                                "error_code": "validation_error",
+                                "message": str(exc),
+                                "detail": str(exc),
+                                "request_id": req_id,
+                                "details": [],
+                            },
+                        )
+            else:
+                status_code = 404
+                self._send_json(
+                    status_code,
+                    {
+                        "status": "not_found",
+                        "error_code": "not_found",
+                        "message": "Endpoint not found",
+                        "detail": "Endpoint not found",
+                        "request_id": req_id,
+                        "details": [],
+                    },
+                )
+
+            elapsed_sec = max(0.0, time.perf_counter() - started_at)
+            HTTP_REQUESTS_TOTAL.labels(
+                method=method,
+                route=route,
+                status=str(status_code),
+            ).inc()
+            HTTP_REQUEST_DURATION_SECONDS.labels(
+                method=method,
+                route=route,
+            ).observe(elapsed_sec)
+            _emit_json_log(
+                request_id=req_id,
+                status=status_code,
+                duration_ms=elapsed_sec * 1000.0,
+                model_name=active_state.model_name,
+                model_version=active_state.model_version,
+            )
+
+        def do_GET(self) -> None:
+            self._handle("GET")
+
+        def do_POST(self) -> None:
+            self._handle("POST")
+
+    return _ServiceHandler
+
+
+app = create_app()
+
+
+def run_server(host: str = DEFAULT_HOST, port: int = DEFAULT_PORT) -> None:
+    import uvicorn
+
+    uvicorn.run(app, host=host, port=port)
+
+
+def main() -> None:
+    run_server(
+        host=os.getenv("APP_HOST", DEFAULT_HOST),
+        port=int(os.getenv("APP_PORT", str(DEFAULT_PORT))),
+    )
+
+
+if __name__ == "__main__":
+    main()
 
