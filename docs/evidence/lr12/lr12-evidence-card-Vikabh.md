@@ -4,7 +4,7 @@
 **Вариант:** 10 («Отчисление студентов»)  
 **Команда:** team-2  
 **Issue:** `#161` (https://github.com/kucheranton200/T26_MLOps/issues/161)
-**PR:** `#162`
+**PR:** `#162` (https://github.com/kucheranton200/T26_MLOps/pull/162)
 **Репозиторий:** https://github.com/kucheranton200/T26_MLOps  
 **Ветка:** `lab12/Vikabh-work`  
 **Ревью коллеги:** https://github.com/kucheranton200/T26_MLOps/pull/132#pullrequestreview-6288553546  
