@@ -1,15 +1,24 @@
 prepare:
-  input_data: data/flights_sample.csv
-  output_data: data/processed/flights_processed.csv
-  target_col: ArrDelay
-  target_threshold: 15          # label = 1 if ArrDelay > threshold
+  input_data: data/students_sample.csv
+  output_data: data/processed/students_processed.csv
+  target_col: Target
   feature_cols:
-    - DepHour
-    - IsWeekend
+  - Age
+  - Gender
+  - DaytimeAttendance
+  - Scholarship
+  - PrevGrade
+  - AdmissionGrade
+  - Sem1Enrolled
+  - Sem1Approved
+  - Sem1Grade
+  - Sem2Enrolled
+  - Sem2Approved
+  - Sem2Grade
   drop_duplicates: true
 
 split:
-  input_data: data/processed/flights_processed.csv
+  input_data: data/processed/students_processed.csv
   train_path: data/split/X_train.csv
   test_path: data/split/X_test.csv
   train_labels: data/split/y_train.csv
@@ -39,6 +48,6 @@ evaluate:
   threshold: 0.5                    # probability cut-off for binary label
 
 validate:
-  data_path: data/flights_sample.csv
-  contract_path: data/flights_contract.json
-  report_path: reports/validation/lr3.json
+  data_path: data/students_sample.csv
+  contract_path: data/students_contract.json
+  report_path: reports/validation/lr4.json
