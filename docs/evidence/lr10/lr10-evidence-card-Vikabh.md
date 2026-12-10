@@ -4,7 +4,8 @@
 **Команда:** team-2 (вариант 10, «Отчисление студентов»)  
 **Репозиторий:** https://github.com/kucheranton200/T26_MLOps  
 **Ветка:** `lab10/vikabh-work`  
-**Issue:** #157 (https://github.com/kucheranton200/T26_MLOps/issues/157)  
+**Issue:** #157 (https://github.com/kucheranton200/T26_MLOps/issues/157)
+**PR:** #158 (https://github.com/kucheranton200/T26_MLOps/pull/158)
 **Тег:** `lr10-v1` _(ставится координатором @GlooshSl после слияния всех PR ЛР10)_
 
 ---
