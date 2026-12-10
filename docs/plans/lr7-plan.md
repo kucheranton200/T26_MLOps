@@ -4,7 +4,11 @@
 Репозиторий команды: https://github.com/kucheranton200/T26_MLOps  
 Контрольная точка: tag `lr7-v1`  
 Внутренний срок команды: ориентировочно 4–7 дней после закрытия ЛР6 (`lr6-v1`). Точные даты фиксируются при старте этапа.  
-Основа: методичка «Лабораторная работа 7. Сервис предсказаний и контракт API» (учебный год 2026–2027) и спецификация варианта 10.
+Основа: [оригинальная методичка ЛР7](https://github.com/Irina-64/T26_MLOps/blob/270431d9c7f806a8804fa5402aaf20029228a19b/Лабораторные%20работы/ЛР7/ЛР7%20Сервис%20предсказаний%20и%20контракт%20API.md), учебный год 2026–2027; сверена 10.12.2026. Адаптация признаков сверена с `data/students_contract.json` версии 2.0.0 из кандидата ЛР6 `14ac53f`; отдельная спецификация варианта 10 в этой проверке не использовалась.
+
+Статус: **Draft, подготовка разрешена до выпуска ЛР6; merge запрещён до `lr6-v1`.**
+Release lead: Issue [#143](https://github.com/kucheranton200/T26_MLOps/issues/143),
+PR [#75](https://github.com/kucheranton200/T26_MLOps/pull/75).
 
 ---
 
@@ -38,7 +42,7 @@
 | Категория | Что |
 |---|---|
 | Не меняем | `students/dvc.yaml`, `students/dvc.lock`, `students/params.yaml`; модули `preprocess.py`, `split_data.py`, `train.py`, `evaluate.py`; `data/students_sample.csv`, `data/students_contract.json`; тесты ЛР4–ЛР5; порт 8080 и базовые пути `/healthz`, `/readyz`, `/predict`; теги `lr3-v1`..`lr6-v1` |
-| Меняем только добавлением | `src/mlops_project/students/serve.py` (версия `0.3.0`, строгий контракт, middleware `X-Request-ID`, `lifespan`, `/metrics`), `tests/test_students_api.py`, `README.md` (раздел о контракте API и проверке OpenAPI), `docs/adr/` |
+| Согласованно изменяем | `src/mlops_project/students/serve.py` (переход на FastAPI 0.3.0 вместо stdlib HTTP server), `tests/test_students_api.py` (переход на TestClient с сохранением проверяемых инвариантов), `pyproject.toml` (FastAPI/Pydantic/uvicorn и тестовый HTTP-клиент), Dockerfile/CMD при необходимости запуска ASGI, `README.md`, `docs/adr/` |
 | Новое | `scripts/export_openapi.py`, `scripts/api_contract_smoke.py`, `reports/openapi/lr7-openapi.json`, `reports/api/lr7-contract-smoke.json`, `docs/reports/lr7-compatibility.md`, `docs/reports/lr7-risks-table.md`, `docs/releases/lr7-v1.md`, `docs/evidence/lr7/` |
 
 ---
@@ -59,7 +63,7 @@
 
 ## 3. Таблица задач
 
-Ветки: `lab7/<логин>-work` от `main` после тега `lr6-v1`. Коммиты по Conventional Commits.
+Ветки: существующие `lab7/<логин>-work`; черновики готовятся до `lr6-v1`, после выпуска синхронизируются с интегрированной ЛР6. Коммиты по Conventional Commits. Готовность отдельных артефактов не разрешает раннее слияние.
 
 | № | Задача | Ответственный | Файлы | Ревью | Срок | Готово, когда |
 |---|---|---|---|---|---|---|
@@ -68,12 +72,12 @@
 | 2 | ADR «Строгость API-контракта и версия 0.3.0» | @Vikabh | `docs/adr/NNNN-api-contract-strictness.md` | @GlooshSl | D2 | Обоснованы `extra="forbid"`, `strict=True` (запрет `"9"`, `bool`, `float`), единый `ErrorResponse` |
 | 3 | Контракт API в `serve.py` | @Z0rko32 | `src/mlops_project/students/serve.py` | @Vikabh, @kerty0 | D2 | Pydantic `PredictionRequest`/`PredictionResponse`/`ErrorResponse`, middleware `X-Request-ID`, `GET /metrics`, `version="0.3.0"` |
 | 4 | Lifespan модели и обработка 503 | @Vikabh | `src/mlops_project/students/serve.py` | @Z0rko32 | D2 | Модель грузится 1 раз в `lifespan`; при отсутствии -> `/readyz` и `/predict` дают 503 (`error_code="not_ready"`); при порче startup падает наблюдаемо |
-| 5 | Скрипт экспорта OpenAPI | @GlooshSl | `scripts/export_openapi.py` | @Z0rko32 | D2 | Выгружает схему без запущенного Docker; выход строго LF без BOM |
+| 5 | Скрипт экспорта OpenAPI | @GlooshSl | `scripts/export_openapi.py`, `tests/test_export_openapi.py` | @Z0rko32 | D2 | Импортирует `serve:app`, вызывает `app.openapi()` без HTTP/lifespan; проверяет version 0.3.0, пишет UTF-8/LF без BOM; при отсутствии API завершает с ошибкой и не подменяет отчёт |
 | 6 | Unit contract tests (pytest) | @kerty0 | `tests/test_students_api.py` | @Z0rko32, @Vikabh | D3 | Покрыты все 8 обязательных кейсов раздела 12 методички (без Docker и сети, `TestClient` + `tmp_path`) |
 | 7 | HTTP smoke-скрипт | @kucheranton200 | `scripts/api_contract_smoke.py` | @Z0rko32 | D3 | Выполняет минимум 4 кейса (`valid`, `out_of_range`, `unknown_field`, `wrong_type`), пишет `reports/api/lr7-contract-smoke.json` |
 | 8 | Таблица совместимости и README | @Vikabh | `docs/reports/lr7-compatibility.md`, `README.md` | @GlooshSl | D3 | Описаны правила совместимости (раздел 15 методички) и команды проверки OpenAPI/`/docs`/smoke |
 | 9 | Таблица рисков API | @GlooshSl | `docs/reports/lr7-risks-table.md` | @kucheranton200 | D3 | 6 рисков из методички связаны с конкретными тестами и проверками |
-| 10 | **Заморозка кода**, экспорт OpenAPI и HTTP smoke | @GlooshSl (OpenAPI), @kucheranton200 (smoke) | `reports/openapi/lr7-openapi.json`, `reports/api/lr7-contract-smoke.json` | @Z0rko32 | D4 | Артефакты сгенерированы командами из принимаемого `main`, вручную не редактировались |
+| 10 | Фиксация кода кандидата, экспорт OpenAPI и HTTP smoke до review | @GlooshSl (OpenAPI), @kucheranton200 (smoke) | `reports/openapi/lr7-openapi.json`, `reports/api/lr7-contract-smoke.json` | @Z0rko32 | D4 | Артефакты созданы командами из зафиксированного принимаемого commit, без ручной правки и без выдачи mock-результатов за реальный сервис; сборка только из main не требуется |
 | 11 | Негативные сценарии (defect injection) | вся команда | локальная ветка / копия (не коммитится) | другой участник | D4 | Каждый воспроизвёл свой отказ (раздел 5), назвал падающий тест до правки, снял `status`/`request_id`/`node ID`, откатил |
 | 12 | Проверка на чистом клоне и ревью | @kucheranton200, вся команда | - | - | D4 | Compose собирает 0.3.0, smoke проходит, `git ls-files --eol` без CRLF, все PR влиты |
 | 13 | Релизная записка и evidence cards | @GlooshSl, все | `docs/releases/lr7-v1.md`, `docs/evidence/lr7/lr7-evidence-card-<логин>.md` | взаимное ревью | D4 | Заполнены все поля методички (раздел 18), включая image ID и диагностику |
@@ -97,18 +101,22 @@
 ### 4.2 Схемы (адаптация под вариант 10)
 
 **Request (`PredictionRequest`, `extra="forbid"`, `strict=True`):**
-6 целых признаков ранней конфигурации (`enrollment`):
-- `Age`: integer, `17 <= Age <= 60`
+6 целых признаков ранней конфигурации (`enrollment`); границы из контракта данных 2.0.0:
+- `Age`: integer, `16 <= Age <= 99`
 - `Gender`: integer, `0` или `1`
 - `DaytimeAttendance`: integer, `0` или `1`
 - `Scholarship`: integer, `0` или `1`
-- `PrevGrade`: integer, `0 <= PrevGrade <= 200`
-- `AdmissionGrade`: integer, `0 <= AdmissionGrade <= 200`
+- `PrevGrade`: integer, `100 <= PrevGrade <= 185`
+- `AdmissionGrade`: integer, `100 <= AdmissionGrade <= 185`
+
+При интеграции сверить JSON Schema с контрактом данных; не вводить вторые,
+несовпадающие границы в API. Валидный пример: Age=20, Gender=1,
+DaytimeAttendance=1, Scholarship=0, PrevGrade=130, AdmissionGrade=125.
 
 Строки (`"19"`), `bool`, `float`, неизвестные поля и признаки будущего (`Sem1*`, `Sem2*`, `Target`) **строго отвергаются с 422**.
 
 **Response (`PredictionResponse`):**
-- `predicted_class`: integer (`0`, `1` или `2`) и/или `predicted_label` (`Dropout` / `Enrolled` / `Graduate`)
+- `predicted_class`: строковый enum `Dropout` / `Enrolled` / `Graduate`, как в фактическом ответе ЛР6; неоднозначное «integer и/или label» исключено
 - `probabilities`: объект с ключами `Dropout`, `Enrolled`, `Graduate` (значения в `[0, 1]`, сумма `1 ± 1e-5`)
 - `model_version`: непустая строка (совпадает с bundle)
 - `request_id`: непустая строка, **строго совпадает с заголовком `X-Request-ID`**
@@ -119,7 +127,28 @@
 - `request_id`: совпадает с `X-Request-ID`
 - `details`: список диагностических элементов (`location`, `message`, `error_type`)
 
-### 4.3 Команды проверки (PowerShell)
+Для всех ошибок JSON обеспечить тот же request ID в header/body. Ограничение длины
+входящего `X-Request-ID` и обработку пустого значения зафиксировать тестами;
+безопасный UUID создаётся при отсутствии допустимого идентификатора.
+Отсутствующий файл модели даёт 503, повреждённый файл — наблюдаемый отказ startup
+(раздел 10 методички). Это осознанное отличие от поведения повреждённой модели ЛР6;
+совместимость и новые ожидания тестов должны быть описаны в ADR.
+
+### 4.3 Подготовка артефактов и доказательства
+
+Экспортёр согласован с будущей точкой импорта `mlops_project.students.serve:app`;
+альтернативный объект задаётся через `--app module:attribute`. В ветке Release lead
+до интеграции реализации API объект отсутствует: это ожидаемый блокер реального
+экспорта, а не повод создавать JSON вручную. Unit-тесты экспортёра используют
+синтетический объект в tmp_path и не являются доказательством API-контракта.
+
+Сначала зафиксировать API-код коммитом, затем экспортировать OpenAPI и выполнить
+HTTP smoke. В release note указать commit и image ID этого прогона. До review все
+отчёты и документы готовы; после merge сверить входы проверок с проверенным commit.
+Изменения только docs/reports не требуют автоматического второго PR отчётов.
+При изменении API, зависимостей или конфигурации обновить проверки и отчёты.
+
+### 4.4 Команды проверки (PowerShell, после интеграции API)
 
 ```powershell
 python scripts/export_openapi.py --output reports/openapi/lr7-openapi.json
@@ -154,7 +183,7 @@ docker compose down
 | 1 | План ЛР7 | @GlooshSl | тег `lr6-v1` |
 | 2 | ADR строгости контракта, `serve.py` (контракт + `lifespan`), `export_openapi.py` | @Vikabh, @Z0rko32, @GlooshSl | №1 |
 | 3 | `tests/test_students_api.py`, `scripts/api_contract_smoke.py`, `lr7-compatibility.md`, `lr7-risks-table.md`, `README.md` | @kerty0, @kucheranton200, @Vikabh, @GlooshSl | №2 |
-| 4 | **Заморозка кода** → `reports/openapi/lr7-openapi.json`, `reports/api/lr7-contract-smoke.json` | @GlooshSl, @kucheranton200 | №3 |
+| 4 | Фиксация принимаемого commit → OpenAPI и HTTP smoke до финального review | @GlooshSl, @kucheranton200 | №3 |
 | 5 | Релизная записка и evidence cards | все | №4 |
 
 ---
@@ -166,7 +195,7 @@ docker compose down
 | **D1** | План ЛР7 влит, созданы issue, проверены предусловия | @GlooshSl, все |
 | **D2** | ADR, обновление `serve.py` (контракт + `lifespan`), `export_openapi.py` | @Vikabh, @Z0rko32, @GlooshSl |
 | **D3** | Contract tests, smoke-скрипт, таблица совместимости, таблица рисков, README | вся команда |
-| **D4 (утро)** | Заморозка кода, генерация `lr7-openapi.json` и `lr7-contract-smoke.json`, чистый клон | @GlooshSl, @kucheranton200 |
+| **D4 (утро)** | Фиксация кандидата, генерация `lr7-openapi.json` и `lr7-contract-smoke.json`, чистый клон | @GlooshSl, @kucheranton200 |
 | **D4 (день)** | Defect injection у каждого, ревью, релизная записка, evidence cards | вся команда |
 | **D4 (вечер)** | Слияние PR, тег `lr7-v1`, Release, ссылки в ДО.СКИФ, Draft PR ЛР8 | @GlooshSl, все |
 
@@ -205,4 +234,21 @@ docker compose down
 
 | Дата | Задача | Было | Стало | Причина | Кто согласовал |
 |---|---|---|---|---|---|
-| | | | | | |
+| 10.12.2026 | Подготовка до ЛР6 | Только черновик плана | Экспортёр OpenAPI, unit-тесты и таблица рисков готовятся в #75 до lr6-v1; merge по-прежнему запрещён до выпуска ЛР6 | Независимую работу можно выполнить заранее | @GlooshSl |
+| 10.12.2026 | Request/Response | Age 17–60, оценки 0–200; predicted_class integer и/или label | Границы 16–99 и 100–185 по contract 2.0.0; строковый predicted_class как в ЛР6 | Ошибка плана могла нарушить совместимость и проверки | Уточнение по фактическому контракту ЛР6 |
+| 10.12.2026 | Порядок отчётов | Генерация только из main после заморозки | Зафиксированный принимаемый commit и отчёты до review | Методичка требует соответствия commit; дополнительного второго PR после merge не требует | @GlooshSl |
+
+## 12. Фактическое состояние и ближайшие шаги (2026-12-10)
+
+| Часть | Источник | Подтверждено | Следующее действие |
+|---|---|---|---|
+| Release lead / OpenAPI | Issue #143, Draft PR #75 | План актуализирован; экспортёр и его автономные тесты подготовлены; таблица рисков добавлена | После появления реального app — экспорт и проверка schema против модели/тестов |
+| HTTP smoke | Issue #100, PR #101, HEAD ea0a8b5 | Скрипт и тесты с mock HTTP-сервером уже есть | Повторить против реального API; наличие отчёта в PR само по себе не доказывает интеграцию |
+| Lifecycle / compatibility | Issue #139, PR #141, HEAD 8db4e3a | ADR, compatibility, lifecycle-изменения и карточка уже есть | Состыковать с FastAPI, Pydantic и точкой app; зелёный CI текущего stdlib-сервера не закрывает эти требования |
+| API contract | По плану @Z0rko32; отдельный PR в найденном списке отсутствует | В #141 всё ещё ThreadingHTTPServer; FastAPI app/Pydantic/OpenAPI пока нет | Реализовать схему, middleware, ASGI startup, version 0.3.0 и маршруты; согласовать границы редактирования serve.py с #141 |
+| Contract tests | По плану @kerty0; отдельный PR в найденном списке отсутствует | Требования разделов 11–12 методички определены | TestClient + временная модель; все шесть request fields и ответы 200/422/503 в OpenAPI |
+
+Текущая ветка #75 основана на старой базе; это подготовительный черновик, не
+интегрированная ЛР7. После lr6-v1 сначала синхронизировать ветки с принятой ЛР6,
+потом объединять роли через PR-процесс. Не копировать чужие ветки и не считать
+готовность отдельных тестов готовностью лабораторной целиком.
