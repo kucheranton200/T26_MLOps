@@ -5,9 +5,11 @@ from __future__ import annotations
 import hashlib
 import json
 import os
+import re
 import uuid
+import zipfile
 from collections.abc import Iterator
-from contextlib import asynccontextmanager
+from contextlib import contextmanager
 from dataclasses import dataclass
 from http import HTTPStatus
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -46,8 +48,8 @@ class ModelState:
 
 def _resolve_request_id(headers: Any) -> str:
     incoming = headers.get("X-Request-ID") if headers is not None else None
-    if incoming and incoming.strip():
-        return incoming.strip()
+    if incoming and re.fullmatch(r"[A-Za-z0-9._:-]{1,128}", incoming):
+        return incoming
     return str(uuid.uuid4())
 
 
@@ -58,8 +60,8 @@ def _not_ready_payload(request_id: str, reason: str) -> dict[str, Any]:
         "request_id": request_id,
         "details": [
             {
-                "location": "lifespan.model",
-                "message": reason,
+                "location": ["model"],
+                "message": "Model is unavailable",
                 "error_type": "not_ready",
             }
         ],
@@ -105,8 +107,8 @@ def _load_contract_bounds(
         col_cfg = columns.get(name)
         if not isinstance(col_cfg, dict):
             continue
-        min_v = col_cfg.get("min")
-        max_v = col_cfg.get("max")
+        min_v = col_cfg.get("minimum")
+        max_v = col_cfg.get("maximum")
         low = float(min_v) if min_v is not None else None
         high = float(max_v) if max_v is not None else None
         bounds[name] = (low, high)
@@ -156,9 +158,19 @@ def load_model_state(
         import skops.io as sio
 
         untrusted = sio.get_untrusted_types(file=m_path)
-        model = sio.load(m_path, trusted=untrusted)
-    except Exception as exc:
-        raise RuntimeError(f"Failed to load skops model from {m_path}: {exc}") from exc
+        if untrusted:
+            raise RuntimeError("Untrusted types detected in skops artifact")
+        model = sio.load(m_path, trusted=[])
+    except (
+        OSError,
+        ValueError,
+        RuntimeError,
+        KeyError,
+        ImportError,
+        AttributeError,
+        zipfile.BadZipFile,
+    ) as exc:
+        raise RuntimeError(f"Failed to load skops model: {exc}") from exc
 
     _, model_features = _extract_estimator_and_features(model)
     if model_features is not None and tuple(model_features) != EARLY_FEATURES:
@@ -182,8 +194,8 @@ def load_model_state(
     )
 
 
-@asynccontextmanager
-def lifespan(
+@contextmanager
+def model_lifespan(
     model_path: str | Path | None = None,
     contract_path: str | Path | None = None,
     params_path: str | Path | None = None,
@@ -403,7 +415,7 @@ def run_server(
             server.server_close()
         return
 
-    with lifespan() as loaded_state:
+    with model_lifespan() as loaded_state:
         handler = create_handler(loaded_state)
         server = ThreadingHTTPServer((host, port), handler)
         try:

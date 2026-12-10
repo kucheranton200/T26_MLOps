@@ -5,7 +5,7 @@
 **Репозиторий:** https://github.com/kucheranton200/T26_MLOps  
 **Ветка:** `lab5/kucheranton200-work`  
 **Issue:** [#94](https://github.com/kucheranton200/T26_MLOps/issues/94)  
-**Тег:** `lr5-v1` _(ставится координатором @GlooshSl после слияния всех PR ЛР5)_
+**Тег:** [`lr5-v1`](https://github.com/kucheranton200/T26_MLOps/releases/tag/lr5-v1)
 
 ---
 
@@ -26,7 +26,8 @@
 ```
 
 - `ruff check .` — `All checks passed!`
-- `pytest -q --junitxml=/tmp/lr5-ci.xml` — `53 passed` (включая 3 новых теста в `tests/test_students_integration_smoke.py`).
+- `pytest -q --junitxml=/tmp/lr5-ci.xml` — личный прогон на момент выполнения PR: `53 passed` (включая 3 новых integration smoke-теста).
+- После объединения всех LR5 PR итоговый прогон составил `62 passed`; JUnit: `reports/tests/lr5-pass.xml`.
 - Все тесты изолированы через `tmp_path`, эталонные файлы `data/students_sample.csv` и `data/students_contract.json` используются только для чтения.
 
 ---

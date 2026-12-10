@@ -15,7 +15,7 @@
 1. План ЛР4: issue #58, PR #59, файл `docs/plans/lr4-plan.md` (роли, задачи, интерфейс стадий `students/`, порядок слияния, решения команды, риски).
 2. Генератор, эталонный датасет и регламент сдачи: issue #65, PR #66, ветка `lab4/glooshsl-work`, файлы `scripts/generate_students.py` (детерминированный генератор, `seed=42`, LF), `data/students_sample.csv` (1200 строк, 39503 байт, SHA-256 `0c383e205124527cde0931896b8df7b67e8d33dbc799ea0b2b1d7cad2220c64c`), обновление `docs/plans/lr4-plan.md`.
 3. Сравнение конфигураций, релизная записка и актуализация плана: файлы `docs/reports/feature-configs.md`, `docs/releases/lr4-v1.md`, `docs/evidence/lr4/lr4-evidence-card-GlooshSl.md`, `docs/plans/lr4-plan.md`.
-4. Черновики планов следующих этапов (в отдельных ветках): `lab5/glooshsl-work` (Draft PR #67, issue #74), `lab6/glooshsl-work` (Draft PR #69, issue #68), `lab7`–`lab16` (Draft PR #75–#84).
+4. Черновики планов следующих этапов (в отдельных ветках): LR6 — Draft PR #69, Issue #68; последующие планы LR7–LR16 — Draft PR #75–#84.
 
 ## Проверка коллег
 - Ревью PR #71 (@Vikabh — ADR 0002, ADR 0003, `docs/data-card.md`, `README.md`, evidence card): Approve.
