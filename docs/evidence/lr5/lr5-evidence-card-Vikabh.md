@@ -7,6 +7,7 @@
 - **Рабочая ветка:** `lab5/Vikabh-work`
 - **Issue:** `#87`
 - **Pull Request:** `#92`
+- **Тег:** [`lr5-v1`](https://github.com/kucheranton200/T26_MLOps/releases/tag/lr5-v1)
 
 ## 2. Выполненные задачи и артефакты
 - Разработан модуль unit-тестов оценки качества `tests/test_students_evaluation.py`:
@@ -15,6 +16,7 @@
   - `test_evaluation_validates_probability_range` — проверка валидации вероятностей предсказаний на принадлежность диапазону `[0.0, 1.0]`.
   - `test_evaluation_raises_on_single_class` — проверка отказа (`ValueError` с диагностическим сообщением `at least two classes`) при подаче вырожденной целевой переменной с одним классом.
 - Обеспечена изоляция тестов без зависимости от сетевых сервисов, MLflow-сервера и модификации эталонных файлов `data/students_sample.csv` и `data/students_contract.json`.
+- После объединения всех PR итоговый набор тестов в `main` прошёл: `62 passed`; JUnit-отчёт сохранён в `reports/tests/lr5-pass.xml`.
 
 ## 3. Практика Defect Injection
 - **Сценарий по матрице дефектов:** подача выборки с единственным классом целевой переменной (`y_true = [2, 2, 2]`, `y_pred = [2, 2, 2]`) при вызове проверки/оценки предсказаний.
