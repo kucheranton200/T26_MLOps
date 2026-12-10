@@ -671,6 +671,7 @@ def create_handler(state: ModelState | None = None) -> type[BaseHTTPRequestHandl
                         status_code,
                         {
                             "status": "not_ready",
+                            "reason": active_state.reason or "Model is not ready",
                             "error_code": "not_ready",
                             "message": "Model is not ready",
                             "detail": "Model is not ready",
