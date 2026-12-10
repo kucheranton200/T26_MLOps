@@ -17,6 +17,7 @@ COPY src ./src
 RUN pip install --upgrade pip && pip install ".[dev,tracking]"
 
 COPY tests ./tests
+COPY scripts ./scripts
 COPY data ./data
 COPY students ./students
 
@@ -36,7 +37,7 @@ RUN python -m mlops_project.students.split_data --config students/params.yaml
 ARG TRAIN_CONFIG=students/params.yaml
 RUN python -m mlops_project.students.train --config "${TRAIN_CONFIG}"
 
-RUN pytest -q
+RUN python -m pytest -q
 
 
 FROM python:3.12-slim AS runtime
