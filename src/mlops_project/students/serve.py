@@ -469,7 +469,7 @@ def create_app(
         try:
             response = await call_next(request)
             status_code = int(response.status_code)
-        except Exception:
+        except Exception:  # noqa: BLE001
             route = normalize_route(request)
             response = _error(request, 500, "internal_error", "Internal server error")
             status_code = int(response.status_code)
