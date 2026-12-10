@@ -1,6 +1,52 @@
 # ЛР6 v1 — релизная записка (draft)
 
-Дата подготовки: 2026-12-09. Проект: `kucheranton200/T26_MLOps`, вариант 10.
+Обновлено: 2026-12-10. Проект: `kucheranton200/T26_MLOps`, вариант 10.
+
+## Актуальный кандидат — проверка 2026-12-10
+
+Commit сборки: `14ac53f1aa9c0009b0adf10046d760422e141bc0`, ветка
+`lab6/glooshsl-work`. Образ: `mlops-students-dropout:lr6-14ac53f`.
+Image ID: `sha256:0810ccb938596833ab6d0ef1883ae2f29aa0f820c1522a5e69b863d97ac7e18a`.
+Размер: 571788997 байт. Docker Desktop 4.102.0, Engine 29.10.1.
+
+Машинные отчёты: [inspect](../../reports/container/lr6-inspect.txt),
+[smoke](../../reports/container/lr6-smoke.json); получены командами без ручного
+редактирования значений. Model version: `early-fa35824e69c0`.
+
+Внутри Linux-образа прошли Ruff, validation, preprocess, split, train и полный
+pytest: **93 passed**, 19 предупреждений об устаревании API зависимостей.
+Контейнер `healthy`; UID/GID `10001:10001`; `/app` read-only, запись в `/tmp`
+успешна; `CapDrop=ALL`, `no-new-privileges:true`. `/readyz` и `/predict` вернули
+HTTP 200. Smoke предсказал `Enrolled`; три вероятности в [0,1], сумма 1.
+
+Воспроизведение из корня checkout указанного commit:
+
+```powershell
+$env:IMAGE_TAG = "lr6-$(git rev-parse --short HEAD)"
+$env:APP_PORT = "8080"
+docker compose build --pull
+docker compose up --detach --wait --wait-timeout 90
+python scripts/container_smoke.py --base-url http://127.0.0.1:8080 --output reports/container/lr6-smoke.json
+docker compose exec -T app id
+```
+
+После интеграции PR #109 обнаружен дефект Dockerfile: в quality-стадии не было
+`scripts/`. Исправление добавляет `COPY scripts ./scripts` и запускает тесты
+через `python -m pytest -q`, чтобы корень проекта был доступен для импорта.
+Падающие проверки остановили build до исправления; тесты не отключались.
+
+Подтверждены non-root, ограничения записи, healthcheck, tag с commit и машинный
+smoke. Перед выпуском ещё обязательны независимое review, зелёный CI нового HEAD,
+финальная сборка из замороженного `main`, проверка содержимого/истории образа на
+секреты и личная Evidence card Release lead. Плавающие версии зависимостей могут
+изменить image ID и model version при повторной сборке.
+
+Поздние LR4 PR #71 и #91 входят в базу этого кандидата; тег `lr4-v1` не изменялся
+и этих исправлений не содержит. Тег `lr6-v1` пока не создан.
+
+## Историческая проверка 2026-12-09
+
+Ниже сохранены результаты предыдущего образа; актуальный кандидат описан выше.
 
 ## Состав
 
@@ -68,6 +114,6 @@ python -m pytest -q
 
 ## Ограничения и статус выпуска
 
-- В текущей ветке отсутствует `scripts/container_smoke.py`; поэтому отдельный JSON-отчёт этого скрипта не создан. HTTP smoke выполнен вручную через PowerShell и зафиксирован выше.
+- На момент проверки 2026-12-09 в checkout отсутствовал `scripts/container_smoke.py`; тот HTTP smoke выполнен вручную. Для кандидата 2026-12-10 скрипт уже присутствует и машинный отчёт создан.
 - Тег `lr6-v1` ещё не создан.
 - Записка является draft до синхронизации итоговой ветки, ревью, слияния PR и проверки критериев Issue LR6.
