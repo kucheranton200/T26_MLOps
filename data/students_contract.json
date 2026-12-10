@@ -1,0 +1,96 @@
+{
+    "contract_version": "2.0.0",
+    "dataset": "student-expulsion-training-sample",
+    "minimum_rows": 100,
+    "allow_extra_columns": false,
+    "duplicate_rows": "forbid",
+    "columns": {
+        "Age": {
+            "role": "feature",
+            "type": "integer",
+            "nullable": false,
+            "minimum": 16,
+            "maximum": 99
+        },
+        "Gender": {
+            "role": "feature",
+            "type": "integer",
+            "nullable": false,
+            "allowed_values": [ 0, 1 ]
+        },
+        "DaytimeAttendance": {
+            "role": "feature",
+            "type": "integer",
+            "nullable": false,
+            "allowed_values": [ 0, 1 ]
+        },
+        "Scholarship": {
+            "role": "feature",
+            "type": "integer",
+            "nullable": false,
+            "allowed_values": [ 0, 1 ]
+        },
+        "PrevGrade": {
+            "role": "feature",
+            "type": "integer",
+            "nullable": false,
+            "minimum": 100,
+            "maximum": 185
+        },
+        "AdmissionGrade": {
+            "role": "feature",
+            "type": "integer",
+            "nullable": false,
+            "minimum": 100,
+            "maximum": 185
+        },
+        "Sem1Enrolled": {
+            "role": "feature",
+            "type": "integer",
+            "nullable": false,
+            "minimum": 5,
+            "maximum": 7
+        },
+        "Sem1Approved": {
+            "role": "feature",
+            "type": "integer",
+            "nullable": false,
+            "minimum": 0,
+            "maximum": 7
+        },
+        "Sem1Grade": {
+            "role": "feature",
+            "type": "integer",
+            "nullable": false,
+            "minimum": 0,
+            "maximum": 18
+        },
+        "Sem2Enrolled": {
+            "role": "feature",
+            "type": "integer",
+            "nullable": false,
+            "minimum": 5,
+            "maximum": 7
+        },
+        "Sem2Approved": {
+            "role": "feature",
+            "type": "integer",
+            "nullable": false,
+            "minimum": 0,
+            "maximum": 7
+        },
+        "Sem2Grade": {
+            "role": "feature",
+            "type": "integer",
+            "nullable": false,
+            "minimum": 0,
+            "maximum": 18
+        },
+        "Target": {
+            "role": "target",
+            "type": "integer",
+            "nullable": false,
+            "allowed_values": [ 0, 1, 2 ]
+        }
+    }
+}

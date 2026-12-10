@@ -1,0 +1,27 @@
+{
+  "base_url": "http://127.0.0.1:64504",
+  "readyz_status": 200,
+  "readyz": {
+    "status": "ready",
+    "model_version": "early-f32b4facf8e8"
+  },
+  "predict_status": 200,
+  "request": {
+    "Age": 20,
+    "Gender": 1,
+    "DaytimeAttendance": 1,
+    "Scholarship": 0,
+    "PrevGrade": 135,
+    "AdmissionGrade": 128
+  },
+  "response": {
+    "predicted_class": "Enrolled",
+    "probabilities": {
+      "Dropout": 0.2320454269541913,
+      "Enrolled": 0.6169030598582435,
+      "Graduate": 0.15105151318756524
+    },
+    "model_version": "early-f32b4facf8e8",
+    "request_id": "9af2bb70-898a-41d9-9689-2a17263df12a"
+  }
+}
