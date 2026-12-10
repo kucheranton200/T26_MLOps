@@ -1,7 +1,8 @@
 # Evidence Card ЛР11 — Бахарева Виктория (@Vikabh)
 
 **Роль в ЛР11:** Metrics & JSON logging owner  
-**Issue:** #159  
+**Issue:** #159 (https://github.com/kucheranton200/T26_MLOps/issues/159)
+**PR:** #160 (https://github.com/kucheranton200/T26_MLOps/pull/160)
 **Команда:** team-2  
 **Репозиторий:** https://github.com/kucheranton200/T26_MLOps  
 **Ветка:** `lab11/Vikabh-work`  
