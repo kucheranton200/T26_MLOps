@@ -19,7 +19,22 @@ jobs:
       - run: python -m pip install --upgrade pip
       - run: python -m pip install -e ".[dev,tracking]"
       - run: python -m ruff check .
-      - run: python -m mlops_project.validate_data --data data/students_sample.csv --contract data/students_contract.json --report reports/validation/lr4.json
+      - run: python -m mlops_project.validate_data --data data/students_sample.csv --contract data/students_contract.json --report reports/validation/ci.json
       - run: dvc repro
       - run: dvc repro students/dvc.yaml
-      - run: python -m pytest -q --junitxml=reports/tests/lr5-ci.xml
+      - name: Run tests (pytest + JUnit XML)
+        run: python -m pytest -q --junitxml=reports/tests/ci.xml
+      # The quality owner wires the LR7 exporter after lr7-v1 is released.
+      # Until then ci-openapi.json is an explicit outstanding LR8 dependency.
+      - name: Upload diagnostic reports
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: diagnostics-${{ github.run_id }}-${{ github.run_attempt }}
+          path: |
+            reports/validation/ci.json
+            reports/tests/ci.xml
+            reports/openapi/ci-openapi.json
+          retention-days: 14
+          if-no-files-found: warn
+          include-hidden-files: false

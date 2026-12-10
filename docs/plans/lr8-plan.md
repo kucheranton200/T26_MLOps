@@ -4,7 +4,18 @@
 Репозиторий команды: https://github.com/kucheranton200/T26_MLOps  
 Контрольная точка: tag `lr8-v1`  
 Внутренний срок команды: ориентировочно 4–7 дней после закрытия ЛР7 (`lr7-v1`).  
-Основа: методичка «Лабораторная работа 8. Непрерывная интеграция и quality gates» (учебный год 2026–2027) и спецификация варианта 10.
+Основа: [методичка ЛР8](https://github.com/Irina-64/T26_MLOps/blob/270431d9c7f806a8804fa5402aaf20029228a19b/Лабораторные%20работы/ЛР8/ЛР8%20Непрерывная%20интеграция%20и%20quality%20gates.md), разделы 3, 10, 13–17, 21; вариант 10 адаптирован к существующему students pipeline команды. Первоисточник проверен 2026-12-10, blob `7249a4cb180bb724fc0f9ddb1fdcdea9b681f861`.
+
+## Статус подготовки — 2026-12-10
+
+- **До выпуска `lr7-v1` никакой PR ЛР8 не сливается в `main`.** Допустима работа в существующих черновиках, включая независимые Actions runs.
+- #76 / #144: @GlooshSl выполняет только роль **Release lead & Diagnostic artifacts owner**. Написание остальных jobs, security contract test и настройка ruleset остаются у назначенных владельцев. Отсутствующая часть команды фиксируется как зависимость, а не автоматически выполняется координатором.
+- База #76 синхронизирована с принятым `main/lr6-v1` (`e76e3ff`). Неопубликованный кандидат ЛР7 не включён. После `lr7-v1` требуется обычная синхронизация с принятой базой и проверка совместимости; существующие ветки не нужно создавать заново.
+- Доступная часть #76: имена свежих validation/JUnit reports, upload по явному списку файлов, `if: always()`, 14 дней хранения, собственный controlled failure и проверка скачанного artifact, документы Release lead.
+- Полный положительный artifact (три файла), оба jobs и release evidence остаются открытыми: в базе ЛР6 нет `export_openapi.py`, полного workflow ЛР8 и `container`. Успешный промежуточный `quality` не означает готовность всей ЛР8.
+- В #103 есть основа quality job, но пока отсутствует OpenAPI export, а format check охватывает только `tests/test_ci_quality_gate.py`, не весь проект. Эти задачи остаются @kucheranton200; суженную проверку нельзя выдать за выполненный критерий.
+- #153 содержит ADR, security report и карточку @Vikabh. Проверка фактического ruleset и соответствия README итоговому workflow остаётся её задачей; наличие описания не доказывает применение настройки.
+- Состояние runs, скачанных файлов и оставшихся критериев фиксируется в [отчёте диагностики](../reports/lr8-diagnostics.md), [карточке](../evidence/lr8/lr8-evidence-card-GlooshSl.md) и [черновике записки](../releases/lr8-v1.md).
 
 ---
 
@@ -37,7 +48,7 @@
 | Категория | Что |
 |---|---|
 | Не меняем | Код сервиса ЛР7 (`serve.py`), конвейер `students/dvc.yaml`, данные и контракт (`data/students_*`), корневые файлы ЛР3, теги `lr3-v1`..`lr7-v1` |
-| Меняем только добавлением | `.github/workflows/ci.yml` (разделение на `quality` и `container`, `concurrency`, `workflow_dispatch`, upload artifacts), `README.md` (раздел про CI gates и required checks), `docs/adr/` |
+| Изменяем по распределению ролей | `.github/workflows/ci.yml` (разделение на `quality` и `container`, `concurrency`, `workflow_dispatch`, upload artifacts), `README.md` (CI gates и required checks), `docs/adr/`, `.gitignore` (только свежие CI reports) |
 | Новое | `tests/test_ci_contract.py`, `docs/reports/lr8-ci-security.md`, `docs/releases/lr8-v1.md`, `docs/evidence/lr8/` |
 
 ---
@@ -58,19 +69,19 @@
 
 ## 3. Таблица задач
 
-Ветки: `lab8/<логин>-work` от `main` после тега `lr7-v1`.
+Ветки: существующие `lab8/<логин>-work`; черновая независимая подготовка разрешена до `lr7-v1`, синхронизация с итоговой ЛР7 и приёмка — после тега. D1–D4 отсчитываются от её выпуска.
 
 | № | Задача | Ответственный | Файлы | Ревью | Срок | Готово, когда |
 |---|---|---|---|---|---|---|
 | 0 | Предусловия | вся команда | - | - | D1 | `main` на `lr7-v1`, локально `ruff format --check .` и `pytest` зелёные |
-| 1 | План ЛР8 | @GlooshSl | `docs/plans/lr8-plan.md` | @kucheranton200, @Z0rko32 | D1 | Draft PR открыт в ЛР7, влит после `lr7-v1`, созданы issue |
+| 1 | План и отслеживание ЛР8 | @GlooshSl | `docs/plans/lr8-plan.md`, #144, #76 | @kucheranton200, @Z0rko32 | D1 | План актуализирован в сквозном Draft #76; merge только после `lr7-v1` и закрытия критериев собственного PR |
 | 2 | ADR «Порядок gates и permissions в CI» | @Vikabh | `docs/adr/NNNN-ci-gates-and-permissions.md` | @GlooshSl | D2 | Зафиксированы: `contents: read`, `persist-credentials: false`, запрет `pull_request_target`, порядок `quality` → `container` |
 | 3 | Job `quality` в CI | @kucheranton200 | `.github/workflows/ci.yml` | @Z0rko32, @GlooshSl | D2 | Выполняет: checkout, Python + pip cache, install, `ruff check`, `ruff format --check`, contract validation, pytest+JUnit, OpenAPI export, smoke training |
 | 4 | Job `container`, `concurrency`, `permissions` | @kerty0 | `.github/workflows/ci.yml` | @kucheranton200 | D2 | `container` имеет `needs: quality`, строит `mlops-students-dropout:${{ github.sha }}`; заданы `concurrency` и `permissions` |
 | 5 | Diagnostic artifacts (`if: always()`) | @GlooshSl | `.github/workflows/ci.yml` | @kerty0 | D2 | Сохраняет `reports/validation/ci.json`, `reports/tests/ci.xml`, `reports/openapi/ci-openapi.json` на 14 дней с `github.run_id` в имени |
 | 6 | Тест CI-контракта | @Z0rko32 | `tests/test_ci_contract.py` | @kucheranton200, @Vikabh | D3 | Проверяет YAML workflow: permissions, concurrency, обязательные шаги, `needs: quality`, запрет `pull_request_target` и `latest` |
 | 7 | Защита `main` и отчёт по безопасности CI | @Vikabh | `docs/reports/lr8-ci-security.md`, `README.md` | @GlooshSl | D3 | Required checks `quality` и `container` включены (или документированы), описаны риски actions/tokens/artifacts |
-| 8 | Положительный run и проверка artifact | @GlooshSl, @kucheranton200 | - | - | D3 | Оба job зелёные на `main`, artifact скачан и 3 отчёта проверены без секретов |
+| 8 | Положительный run и проверка artifact | @GlooshSl, @kucheranton200 | `docs/reports/lr8-diagnostics.md` | - | D3 | До review скачан artifact принятого кандидата с 3 отчётами; после интеграции проверены итоговые checks main. Неполный предварительный artifact не закрывает критерий |
 | 9 | Индивидуальный controlled failure + fix | вся команда | своя ветка `lab8/<логин>-work` | другой участник | D4 | Каждый в своей ветке создал 1 красный run (раздел 5), зафиксировал run ID/step/ошибку и починил отдельным commit |
 | 10 | Ревью, релизная записка и evidence cards | @GlooshSl, все | `docs/releases/lr8-v1.md`, `docs/evidence/lr8/lr8-evidence-card-<логин>.md` | взаимное ревью | D4 | В каждой карточке ссылки на negative run, исправляющий commit, green run и проверенный artifact (раздел 17 методички) |
 | 11 | Тег `lr8-v1`, Release, ДО.СКИФ, черновик ЛР9 | @GlooshSl, все | `main`, `lab9/glooshsl-work` | - | D4 | Тег на `main`, Release опубликован, ссылки сданы, Draft PR ЛР9 открыт |
@@ -91,14 +102,20 @@ concurrency:
 Порядок шагов в `quality`:
 1. `actions/checkout@v7` с `persist-credentials: false`
 2. `actions/setup-python@v7` (Python 3.12, `cache: pip`)
-3. `python -m pip install -e ".[dev,data,tracking,serve]"`
+3. `python -m pip install -e ".[dev,tracking]"` — только существующие extras; FastAPI после ЛР7 входит в основные зависимости
 4. `python -m ruff check .`
 5. `python -m ruff format --check .`
 6. `python -m mlops_project.validate_data --data data/students_sample.csv --contract data/students_contract.json --report reports/validation/ci.json`
 7. `python -m pytest -q --junitxml=reports/tests/ci.xml`
 8. `python scripts/export_openapi.py --output reports/openapi/ci-openapi.json`
 9. Smoke training: `python -m mlops_project.students.preprocess --config students/params.yaml` → `split_data` → `train`
-10. `actions/upload-artifact@v4` (`if: always()`, `retention-days: 14`, имя `diagnostics-${{ github.run_id }}`)
+10. `actions/upload-artifact@v4` (`if: always()`, `retention-days: 14`, имя `diagnostics-${{ github.run_id }}-${{ github.run_attempt }}`)
+
+Владелец artifacts задаёт имена выходов validation/JUnit и upload step. Владелец quality подключает существующий exporter ЛР7, сохраняет указанные пути и отвечает за полный порядок gates. Перенос или повторное написание API в рамках ЛР8 не требуется.
+
+Upload включает только три перечисленных пути, не весь `reports/`: там уже есть исторические отчёты прошлых лабораторных. Свежие `ci.*` исключены из Git, чтобы checkout не подменил результат текущего run старым файлом. Внутри скачанного artifact корень `reports/` снят: `validation/ci.json`, `tests/ci.xml`, `openapi/ci-openapi.json`.
+
+`if-no-files-found: warn` позволяет сохранить исходную причину раннего отказа, когда отчёты ещё не появились; это не проверка наличия каждого из трёх файлов. Полнота успешного artifact проверяется отдельно владельцем. При pytest failure OpenAPI step дальше не выполняется, и его отсутствие в этом run ожидаемо. `run_attempt` различает повторные попытки, исходный artifact не перезаписывается.
 
 В `container` (`needs: quality`):
 - `docker build --tag mlops-students-dropout:${{ github.sha }} .`
@@ -111,7 +128,7 @@ concurrency:
 
 | Участник | Дефект | Ожидаемый упавший step | Диагностическое доказательство |
 |---|---|---|---|
-| @GlooshSl | Сломанный инвариант теста | Run tests (`pytest`) | `test node ID` и JUnit failure в `ci.xml` |
+| @GlooshSl | В `test_reference_dataset_validity` ожидать 1201 строку вместо 1200, не меняя dataset | Run tests (`pytest`) | `tests/test_students_contract.py::test_reference_dataset_validity`, `assert 1200 == 1201` и failure в скачанном `ci.xml`; отдельный fix восстанавливает 1200 |
 | @kucheranton200 | Нарушение Ruff (неиспользуемый импорт) | Lint (`ruff check`) | файл, строка и код правила |
 | @kerty0 | Неотформатированный файл | Check formatting (`ruff format --check`) | diff formatter в логе |
 | @Vikabh | Неверный тип в данных (временная копия или тест) | Validate data contract | `ci.json` и нарушение схемы |
@@ -123,10 +140,12 @@ concurrency:
 
 | Очередь | Что вливается | Кто | Зависит от |
 |---|---|---|---|
-| 1 | План ЛР8 | @GlooshSl | тег `lr7-v1` |
+| 1 | Подготовка и согласование плана в #76, синхронизация веток | @GlooshSl | тег `lr7-v1`; план уже доступен команде в черновике |
 | 2 | ADR, обновление `.github/workflows/ci.yml` (`quality`, `container`, `artifacts`) | @Vikabh, @kucheranton200, @kerty0, @GlooshSl | №1 |
 | 3 | `tests/test_ci_contract.py`, `docs/reports/lr8-ci-security.md`, `README.md` | @Z0rko32, @Vikabh | №2 |
-| 4 | Controlled failure + fix в ветке каждого участника, ревью, записка, evidence cards | вся команда | №3 |
+| 4 | Ревью завершённых личных PR, записка, evidence cards, итоговая проверка | вся команда | №3; собственные failure/fix выполняются заранее в ветках, когда нужный gate доступен |
+
+Пункты таблицы — зависимости интеграции, а не требование дробить один PR участника на несколько слияний. Сквозной #76 содержит план, artifacts и личные доказательства и сливается один раз после его review. Независимые части можно готовить параллельно; принятие всего workflow и tag требуют всех ролей.
 
 ---
 
@@ -169,4 +188,6 @@ concurrency:
 
 | Дата | Задача | Было | Стало | Причина | Кто согласовал |
 |---|---|---|---|---|---|
-| | | | | | |
+| 2026-12-10 | Подготовка до ЛР7 | Все работы после предыдущего тега | Независимые части в существующих Draft PR уже сейчас; merge в main после `lr7-v1` | Прямое указание пользователя; роли сохраняются | @GlooshSl |
+| 2026-12-10 | Artifacts | Весь reports, имя только с run_id | Явный список трёх файлов, run_id + run_attempt; ранние частичные reports сохраняются | Не включать исторические/лишние файлы и не перезаписывать диагностику; соответствует разделу 10 | Реализация владельца artifacts в #76, ожидает review |
+| 2026-12-10 | Зависимости установки и format | Несуществующие extras; план не отражал ограниченный format в #103 | Реальные dev/tracking; полный format и OpenAPI явно оставлены владельцу quality | Проверка pyproject и текущего #103 | Актуализация плана Release lead, ожидает review |
