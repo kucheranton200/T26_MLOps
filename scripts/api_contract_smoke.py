@@ -103,7 +103,7 @@ def _validate_valid_prediction(
             f"request_id body mismatch: expected {sent_request_id!r}, "
             f"got {body.get('request_id')!r}"
         )
-    if body.get("predicted_class") not in (0, 1, 2):
+    if body.get("predicted_class") not in ("Dropout", "Enrolled", "Graduate"):
         raise AssertionError(f"Invalid predicted_class: {body.get('predicted_class')!r}")
     if not body.get("model_version"):
         raise AssertionError("Empty model_version in response")
@@ -114,7 +114,9 @@ def _validate_valid_prediction(
     for key in ("Dropout", "Enrolled", "Graduate"):
         if key not in probs:
             raise AssertionError(f"Missing probability key {key!r}")
-        val = float(probs[key])
+        val = probs[key]
+        if isinstance(val, bool) or not isinstance(val, (int, float)):
+            raise TypeError(f"Probability {key} must be a number")
         if not (0.0 <= val <= 1.0):
             raise AssertionError(f"Probability {key}={val} out of [0, 1]")
     total = sum(float(probs[k]) for k in ("Dropout", "Enrolled", "Graduate"))
@@ -163,6 +165,8 @@ def run_api_contract_smoke(
     if openapi_status != 200:
         raise AssertionError(f"/openapi.json returned {openapi_status}, expected 200")
     api_version = openapi_body.get("info", {}).get("version", "")
+    if api_version != "0.3.0":
+        raise AssertionError(f"Expected API version 0.3.0, got {api_version!r}")
 
     metrics_status, _, _ = _http_request(f"{base_url}/metrics")
     if metrics_status != 200:
@@ -184,15 +188,19 @@ def run_api_contract_smoke(
 
         if expected_status == 200:
             _validate_valid_prediction(body, resp_headers, req_id)
+            if body["model_version"] != ready_body.get("model_version"):
+                raise AssertionError("Prediction model_version differs from /readyz")
         else:
             _validate_error_response(body, resp_headers, req_id)
 
         cases_report.append(
             {
                 "case": case_name,
+                "request": payload,
                 "expected_status": expected_status,
                 "actual_status": status,
                 "request_id": req_id,
+                "response_headers": {"X-Request-ID": resp_headers.get("x-request-id")},
                 "passed": True,
                 "response": body,
             }

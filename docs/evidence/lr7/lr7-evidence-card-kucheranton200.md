@@ -21,6 +21,12 @@
 
 ## 2. Локальная проверка и тесты
 
+Примечание интеграции 10.12.2026 (Release lead): приведённые ниже результаты
+относятся к исходной авторской проверке. Её mock-отчёт сохранён без правок в
+`reports/api/fixtures/lr7-contract-smoke-mock.json`; настоящий HTTP-отчёт
+формируется отдельно после интеграции API. Уточнены строковый predicted_class,
+границы контракта и сохранение request/response headers в smoke-скрипте.
+
 ```bash
 .venv/bin/ruff check .
 .venv/bin/pytest -q

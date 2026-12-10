@@ -16,15 +16,15 @@ SCRIPTS_ROOT = Path(__file__).parent.parent / "scripts"
 if str(SCRIPTS_ROOT) not in sys.path:
     sys.path.insert(0, str(SCRIPTS_ROOT))
 
-from api_contract_smoke import main, run_api_contract_smoke
+from api_contract_smoke import _validate_valid_prediction, main, run_api_contract_smoke
 
 _FIELD_BOUNDS: dict[str, tuple[int, int]] = {
-    "Age": (17, 60),
+    "Age": (16, 99),
     "Gender": (0, 1),
     "DaytimeAttendance": (0, 1),
     "Scholarship": (0, 1),
-    "PrevGrade": (0, 200),
-    "AdmissionGrade": (0, 200),
+    "PrevGrade": (100, 185),
+    "AdmissionGrade": (100, 185),
 }
 
 
@@ -114,7 +114,7 @@ def _make_mock_handler(strict_types: bool = True) -> type[BaseHTTPRequestHandler
             self._send_json(
                 200,
                 {
-                    "predicted_class": 2,
+                    "predicted_class": "Graduate",
                     "probabilities": {"Dropout": 0.1, "Enrolled": 0.2, "Graduate": 0.7},
                     "model_version": "early-mock123",
                     "request_id": req_id,
@@ -138,6 +138,9 @@ def test_api_contract_smoke_passes_against_mock_server(tmp_path: Path) -> None:
         report = json.loads(out_file.read_text(encoding="utf-8"))
         assert report["passed"] is True
         assert report["api_version"] == "0.3.0"
+        for case in report["cases"]:
+            assert case["request"]
+            assert case["response_headers"]["X-Request-ID"] == case["response"]["request_id"]
         assert [c["case"] for c in report["cases"]] == [
             "valid",
             "out_of_range",
@@ -161,3 +164,15 @@ def test_api_contract_smoke_fails_when_strict_types_disabled() -> None:
     finally:
         server.shutdown()
         server.server_close()
+
+
+@pytest.mark.parametrize("label", [0, 1, 2, True, "unknown"])
+def test_smoke_rejects_incompatible_class_labels(label: Any) -> None:
+    body = {
+        "predicted_class": label,
+        "model_version": "early-test",
+        "request_id": "case-1",
+        "probabilities": {"Dropout": 0.1, "Enrolled": 0.2, "Graduate": 0.7},
+    }
+    with pytest.raises(AssertionError, match="Invalid predicted_class"):
+        _validate_valid_prediction(body, {"x-request-id": "case-1"}, "case-1")
