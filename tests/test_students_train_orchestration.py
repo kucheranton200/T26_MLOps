@@ -1,4 +1,4 @@
-"""Unit tests for Lab 9 train stage, failure scenario, and run-summary (@Z0rko32).
+"""Unit and end-to-end tests for Lab 9 train stage, unified flow, and idempotency (@Z0rko32).
 
 Kept separate from `tests/test_students_orchestration.py` (owned by @GlooshSl).
 """
@@ -16,9 +16,15 @@ from mlops_project.students.preprocess import DEFAULT_EARLY_FEATURES
 from mlops_project.students.train_orchestration import (
     TRAIN_TASK_RETRIES,
     build_run_summary,
+    compare_idempotent_runs,
     main,
+    student_dropout_training_flow,
     train_stage,
 )
+
+REPO_ROOT = Path(__file__).resolve().parents[1]
+SAMPLE_DATA = REPO_ROOT / "data" / "students_sample.csv"
+SAMPLE_CONTRACT = REPO_ROOT / "data" / "students_contract.json"
 
 
 def _write_sample_train_split(tmp_path: Path) -> tuple[Path, Path]:
@@ -80,7 +86,6 @@ def test_train_stage_failure_on_unwritable_model_path(tmp_path: Path) -> None:
     """Assigned @Z0rko32 failure scenario: invalid --model path fails before evaluate."""
     x_path, y_path = _write_sample_train_split(tmp_path)
     run_dir = tmp_path / "reports" / "prefect" / "lr9-train-fail"
-    # Passing an existing directory as --model triggers deterministic OSError
     bad_model_path = tmp_path / "existing_dir"
     bad_model_path.mkdir()
 
@@ -128,3 +133,74 @@ def test_build_run_summary_and_cli(tmp_path: Path) -> None:
 
     updated = build_run_summary(run_dir, training=summary["stages"]["train"], status="completed")
     assert updated["status"] == "completed"
+
+
+def test_unified_flow_idempotent_repeated_runs_match_sha256(tmp_path: Path) -> None:
+    """Two independent full flow runs must produce identical model_sha256 and macro_f1."""
+    run_a = tmp_path / "run-a"
+    run_b = tmp_path / "run-b"
+
+    rc_a = main(
+        [
+            "--data",
+            str(SAMPLE_DATA),
+            "--contract",
+            str(SAMPLE_CONTRACT),
+            "--model",
+            str(run_a / "model.skops"),
+            "--run-dir",
+            str(run_a),
+            "--minimum-macro-f1",
+            "0.40",
+        ]
+    )
+    rc_b = main(
+        [
+            "--data",
+            str(SAMPLE_DATA),
+            "--contract",
+            str(SAMPLE_CONTRACT),
+            "--model",
+            str(run_b / "model.skops"),
+            "--run-dir",
+            str(run_b),
+            "--minimum-macro-f1",
+            "0.40",
+        ]
+    )
+    assert rc_a == 0
+    assert rc_b == 0
+
+    for run_dir in (run_a, run_b):
+        for name in (
+            "01-validation.json",
+            "02-preprocess.json",
+            "03-training.json",
+            "04-evaluation.json",
+            "run-summary.json",
+        ):
+            assert (run_dir / name).exists(), f"Missing {name} in {run_dir}"
+
+    diff = compare_idempotent_runs(run_a, run_b)
+    assert diff["data_sha256_equal"] is True
+    assert diff["prepared_sha256_equal"] is True
+    assert diff["macro_f1_equal"] is True
+    assert diff["macro_f1_a"] >= 0.40
+
+
+def test_unified_flow_quality_gate_writes_report_before_failure(tmp_path: Path) -> None:
+    run_dir = tmp_path / "run-quality-fail"
+    with pytest.raises(ValueError, match="Quality gate failed"):
+        student_dropout_training_flow(
+            data_path=SAMPLE_DATA,
+            contract_path=SAMPLE_CONTRACT,
+            model_path=run_dir / "model.skops",
+            run_dir=run_dir,
+            minimum_macro_f1=1.10,
+        )
+
+    eval_report = json.loads((run_dir / "04-evaluation.json").read_text(encoding="utf-8"))
+    assert eval_report["passed"] is False
+    summary = json.loads((run_dir / "run-summary.json").read_text(encoding="utf-8"))
+    assert summary["status"] == "failed"
+    assert summary["stages"]["evaluate"]["passed"] is False
