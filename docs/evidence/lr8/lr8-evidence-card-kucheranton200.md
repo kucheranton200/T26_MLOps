@@ -13,23 +13,25 @@
 
 | Задача | Файл | Назначение |
 |---|---|---|
-| Обновление `quality` job в CI | `.github/workflows/ci.yml` | Добавлены `workflow_dispatch`, `permissions: contents: read`, `concurrency` (`cancel-in-progress: true`), `persist-credentials: false`, порядок проверок от быстрых к дорогим (`ruff check .`, `ruff format --check`, валидация контракта `students`, `dvc repro`, `pytest --junitxml=reports/tests/ci.xml`, smoke training в `/tmp/ci_students_smoke`) |
-| Тесты конфигурации `quality` job | `tests/test_ci_quality_gate.py` | Проверка `permissions`, `concurrency`, `workflow_dispatch`, запрета `pull_request_target` и порядка шагов в `quality` |
+| Обновление `quality` job в CI | `.github/workflows/ci.yml` | Добавлены `workflow_dispatch`, `permissions: contents: read`, `concurrency` (`cancel-in-progress: true`), `persist-credentials: false`, порядок проверок от быстрых к дорогим (`ruff check .`, `ruff format --check .`, валидация контрактов `flights` и `students`, `dvc repro`, `dvc repro students/dvc.yaml`, `pytest --junitxml=reports/tests/ci.xml`, экспорт `reports/openapi/ci-openapi.json`, smoke training по `students/params.yaml`) |
+| Форматирование проекта | `src/`, `tests/`, `scripts/` | Приведено к единому стилю `ruff format .`, чтобы `ruff format --check .` проходил по всему репозиторию |
+| Тесты конфигурации `quality` job | `tests/test_ci_quality_gate.py` | Проверка `permissions`, `concurrency`, `workflow_dispatch`, запрета `pull_request_target`, `ruff format --check .`, экспорта `ci-openapi.json` и порядка шагов в `quality` |
 
 ---
 
 ## 2. Локальная проверка и тесты
 
 ```bash
-.venv/bin/ruff check .
-.venv/bin/ruff format --check tests/test_ci_quality_gate.py
-.venv/bin/pytest -q
+.venv/bin/python -m ruff check .
+.venv/bin/python -m ruff format --check .
+.venv/bin/python scripts/export_openapi.py --output /tmp/ci-openapi.json
+.venv/bin/python -m pytest -q
 ```
 
 - `ruff check .` — `All checks passed!`
-- `ruff format --check tests/test_ci_quality_gate.py` — `1 file already formatted`
-- `pytest -q` — `52 passed` (включая 2 новых теста в `tests/test_ci_quality_gate.py`).
-- Поскольку `students/params.yaml` от `@kerty0` ещё не влит в `main`, шаг `Smoke training (students)` в CI использует временный мок конфигурации в `/tmp/ci_students_smoke` и вызывает реальные модули `preprocess`, `split_data`, `train`.
+- `ruff format --check .` — `105 files already formatted`
+- `export_openapi.py` — `OpenAPI 0.3.0 exported`
+- `pytest -q` — `172 passed`
 
 ---
 

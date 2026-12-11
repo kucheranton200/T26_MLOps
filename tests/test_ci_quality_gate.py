@@ -32,7 +32,8 @@ def test_ci_quality_job_steps_order() -> None:
     runs = [s.get("run", "") for s in steps if "run" in s]
     combined = "\n".join(runs)
     assert "ruff check ." in combined
-    assert "ruff format --check" in combined
+    assert "ruff format --check ." in combined
     assert "students_contract.json" in combined
     assert "--junitxml=reports/tests/ci.xml" in combined
+    assert "reports/openapi/ci-openapi.json" in combined
     assert "mlops_project.students.train" in combined
