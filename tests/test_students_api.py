@@ -20,6 +20,7 @@ from scripts.container_smoke import SAMPLE_PAYLOAD
 
 CONTRACT_PATH = Path("data/students_contract.json")
 
+
 @pytest.fixture()
 def trained_skops_model(tmp_path: Path) -> Path:
     X = np.array(
@@ -38,7 +39,6 @@ def trained_skops_model(tmp_path: Path) -> Path:
     model_path = tmp_path / "model.skops"
     sio.dump(clf, model_path)
     return model_path
-
 
 
 @pytest.fixture()
@@ -62,7 +62,9 @@ def test_healthz_readyz_and_predict_valid(client):
     assert client.get("/healthz").json() == {"status": "ok"}
     ready = client.get("/readyz")
     assert ready.status_code == 200
-    response = client.post("/predict", json=SAMPLE_PAYLOAD, headers={"X-Request-ID": "student-case-1"})
+    response = client.post(
+        "/predict", json=SAMPLE_PAYLOAD, headers={"X-Request-ID": "student-case-1"}
+    )
     assert response.status_code == 200
     body = response.json()
     assert set(body) == {"predicted_class", "probabilities", "model_version", "request_id"}
@@ -78,38 +80,71 @@ def test_healthz_readyz_and_predict_valid(client):
 @pytest.mark.parametrize("field", EARLY_FEATURES)
 @pytest.mark.parametrize("value", ["19", True, 19.0, None])
 def test_predict_rejects_non_integer_values(client, field, value):
-    body = assert_error(client.post(
-        "/predict", json={**SAMPLE_PAYLOAD, field: value},
-        headers={"X-Request-ID": "wrong-type"},
-    ), 422, "validation_error", "wrong-type")
+    body = assert_error(
+        client.post(
+            "/predict",
+            json={**SAMPLE_PAYLOAD, field: value},
+            headers={"X-Request-ID": "wrong-type"},
+        ),
+        422,
+        "validation_error",
+        "wrong-type",
+    )
     assert any(detail["location"] == ["body", field] for detail in body["details"])
 
 
 @pytest.mark.parametrize("field", EARLY_FEATURES)
 def test_predict_rejects_missing_field(client, field):
     payload = {key: value for key, value in SAMPLE_PAYLOAD.items() if key != field}
-    body = assert_error(client.post(
-        "/predict", json=payload, headers={"X-Request-ID": "missing-field"},
-    ), 422, "validation_error", "missing-field")
+    body = assert_error(
+        client.post(
+            "/predict",
+            json=payload,
+            headers={"X-Request-ID": "missing-field"},
+        ),
+        422,
+        "validation_error",
+        "missing-field",
+    )
     assert body["details"][0]["error_type"] == "missing"
 
 
-@pytest.mark.parametrize("field,value", [
-    ("Age", 15), ("Age", 100), ("Gender", -1), ("Gender", 2),
-    ("DaytimeAttendance", -1), ("DaytimeAttendance", 2), ("Scholarship", -1), ("Scholarship", 2),
-    ("PrevGrade", 99), ("PrevGrade", 186), ("AdmissionGrade", 99), ("AdmissionGrade", 186),
-])
+@pytest.mark.parametrize(
+    "field,value",
+    [
+        ("Age", 15),
+        ("Age", 100),
+        ("Gender", -1),
+        ("Gender", 2),
+        ("DaytimeAttendance", -1),
+        ("DaytimeAttendance", 2),
+        ("Scholarship", -1),
+        ("Scholarship", 2),
+        ("PrevGrade", 99),
+        ("PrevGrade", 186),
+        ("AdmissionGrade", 99),
+        ("AdmissionGrade", 186),
+    ],
+)
 def test_predict_rejects_out_of_range(client, field, value):
-    body = assert_error(client.post(
-        "/predict", json={**SAMPLE_PAYLOAD, field: value}, headers={"X-Request-ID": "bounds"},
-    ), 422, "validation_error", "bounds")
+    body = assert_error(
+        client.post(
+            "/predict",
+            json={**SAMPLE_PAYLOAD, field: value},
+            headers={"X-Request-ID": "bounds"},
+        ),
+        422,
+        "validation_error",
+        "bounds",
+    )
     assert body["details"][0]["location"] == ["body", field]
 
 
 @pytest.mark.parametrize("field", ["Sem1Grade", "Sem2Grade", "Target", "unknown"])
 def test_predict_rejects_unknown_and_future_fields(client, field):
     response = client.post(
-        "/predict", json={**SAMPLE_PAYLOAD, field: "private-sensitive-value"},
+        "/predict",
+        json={**SAMPLE_PAYLOAD, field: "private-sensitive-value"},
         headers={"X-Request-ID": "extra-field"},
     )
     body = assert_error(response, 422, "validation_error", "extra-field")
@@ -121,20 +156,40 @@ def test_predict_rejects_unknown_and_future_fields(client, field):
 
 @pytest.mark.parametrize("payload", [[], "string", 3, None])
 def test_predict_requires_json_object(client, payload):
-    assert_error(client.post(
-        "/predict", content=json.dumps(payload), headers={
-            "Content-Type": "application/json", "X-Request-ID": "not-object",
-        },
-    ), 422, "validation_error", "not-object")
+    assert_error(
+        client.post(
+            "/predict",
+            content=json.dumps(payload),
+            headers={
+                "Content-Type": "application/json",
+                "X-Request-ID": "not-object",
+            },
+        ),
+        422,
+        "validation_error",
+        "not-object",
+    )
 
 
 def test_invalid_json_and_unknown_routes(client):
-    response = client.post("/predict", content="{broken", headers={
-        "Content-Type": "application/json", "X-Request-ID": "bad-json",
-    })
+    response = client.post(
+        "/predict",
+        content="{broken",
+        headers={
+            "Content-Type": "application/json",
+            "X-Request-ID": "bad-json",
+        },
+    )
     assert_error(response, 422, "validation_error", "bad-json")
-    assert_error(client.get("/unknown", headers={"X-Request-ID": "missing"}), 404, "not_found", "missing")
-    assert_error(client.get("/predict", headers={"X-Request-ID": "method"}), 405, "method_not_allowed", "method")
+    assert_error(
+        client.get("/unknown", headers={"X-Request-ID": "missing"}), 404, "not_found", "missing"
+    )
+    assert_error(
+        client.get("/predict", headers={"X-Request-ID": "method"}),
+        405,
+        "method_not_allowed",
+        "method",
+    )
 
 
 @pytest.mark.parametrize("incoming", [None, "", " ", "a" * 129, "bad/id"])
@@ -163,7 +218,10 @@ def test_not_ready_returns_503_while_healthz_stays_200(tmp_path):
 def test_corrupt_model_prevents_asgi_startup(tmp_path):
     path = tmp_path / "broken.skops"
     path.write_bytes(b"not an archive")
-    with pytest.raises(RuntimeError, match="Failed to load skops model"), TestClient(create_app(model_path=path)):
+    with (
+        pytest.raises(RuntimeError, match="Failed to load skops model"),
+        TestClient(create_app(model_path=path)),
+    ):
         pytest.fail("A corrupt model must prevent requests from being served")
 
 
@@ -193,6 +251,7 @@ def test_lifespan_loads_once_and_releases_model(trained_skops_model, monkeypatch
 def test_internal_failure_returns_safe_correlated_500(client, monkeypatch):
     def fail(_):
         raise RuntimeError("private-internal-file-path")
+
     monkeypatch.setattr(client.app.state.model_state.model, "predict_proba", fail)
     response = client.post("/predict", json=SAMPLE_PAYLOAD, headers={"X-Request-ID": "failed"})
     assert_error(response, 500, "internal_error", "failed")
@@ -204,7 +263,9 @@ def test_openapi_contract_and_data_bounds(client):
     assert schema["info"]["version"] == "0.3.0"
     operation = schema["paths"]["/predict"]["post"]
     assert operation["requestBody"]["required"] is True
-    assert operation["requestBody"]["content"]["application/json"]["schema"]["$ref"].endswith("/PredictionRequest")
+    assert operation["requestBody"]["content"]["application/json"]["schema"]["$ref"].endswith(
+        "/PredictionRequest"
+    )
     request = schema["components"]["schemas"]["PredictionRequest"]
     assert set(request["required"]) == set(EARLY_FEATURES)
     assert request["additionalProperties"] is False
@@ -213,15 +274,37 @@ def test_openapi_contract_and_data_bounds(client):
         prop = request["properties"][field]
         definition = contract[field]
         assert prop["type"] == "integer"
-        assert prop["minimum"] == definition.get("minimum", min(definition.get("allowed_values", [0])))
-        assert prop["maximum"] == definition.get("maximum", max(definition.get("allowed_values", [0])))
-    for status, model in [("200", "PredictionResponse"), ("422", "ErrorResponse"), ("503", "ErrorResponse")]:
-        assert operation["responses"][status]["content"]["application/json"]["schema"]["$ref"].endswith("/" + model)
-    assert schema["paths"]["/readyz"]["get"]["responses"]["503"]["content"]["application/json"]["schema"]["$ref"].endswith("/ErrorResponse")
+        assert prop["minimum"] == definition.get(
+            "minimum", min(definition.get("allowed_values", [0]))
+        )
+        assert prop["maximum"] == definition.get(
+            "maximum", max(definition.get("allowed_values", [0]))
+        )
+    for status, model in [
+        ("200", "PredictionResponse"),
+        ("422", "ErrorResponse"),
+        ("503", "ErrorResponse"),
+    ]:
+        assert operation["responses"][status]["content"]["application/json"]["schema"][
+            "$ref"
+        ].endswith("/" + model)
+    assert schema["paths"]["/readyz"]["get"]["responses"]["503"]["content"]["application/json"][
+        "schema"
+    ]["$ref"].endswith("/ErrorResponse")
     response_schema = schema["components"]["schemas"]["PredictionResponse"]
-    assert set(response_schema["required"]) == {"predicted_class", "probabilities", "model_version", "request_id"}
+    assert set(response_schema["required"]) == {
+        "predicted_class",
+        "probabilities",
+        "model_version",
+        "request_id",
+    }
     assert set(response_schema["properties"]["predicted_class"]["enum"]) == set(CLASS_NAMES)
-    assert set(schema["components"]["schemas"]["ErrorResponse"]["required"]) == {"error_code", "message", "request_id", "details"}
+    assert set(schema["components"]["schemas"]["ErrorResponse"]["required"]) == {
+        "error_code",
+        "message",
+        "request_id",
+        "details",
+    }
 
 
 def test_docs_and_metrics(client):

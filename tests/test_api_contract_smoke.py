@@ -69,20 +69,32 @@ def _make_mock_handler(strict_types: bool = True) -> type[BaseHTTPRequestHandler
             if extra:
                 for key in sorted(extra):
                     details.append(
-                        {"location": f"body.{key}", "message": "Extra inputs are not permitted", "error_type": "extra_forbidden"}
+                        {
+                            "location": f"body.{key}",
+                            "message": "Extra inputs are not permitted",
+                            "error_type": "extra_forbidden",
+                        }
                     )
 
             for field, (lo, hi) in _FIELD_BOUNDS.items():
                 if field not in data:
                     details.append(
-                        {"location": f"body.{field}", "message": "Field required", "error_type": "missing"}
+                        {
+                            "location": f"body.{field}",
+                            "message": "Field required",
+                            "error_type": "missing",
+                        }
                     )
                     continue
                 val = data[field]
                 if strict_types:
                     if isinstance(val, bool) or not isinstance(val, int):
                         details.append(
-                            {"location": f"body.{field}", "message": "Input should be a valid integer", "error_type": "int_type"}
+                            {
+                                "location": f"body.{field}",
+                                "message": "Input should be a valid integer",
+                                "error_type": "int_type",
+                            }
                         )
                         continue
                 else:
@@ -90,12 +102,20 @@ def _make_mock_handler(strict_types: bool = True) -> type[BaseHTTPRequestHandler
                         val = int(val)
                     except (TypeError, ValueError):
                         details.append(
-                            {"location": f"body.{field}", "message": "Invalid integer", "error_type": "int_parsing"}
+                            {
+                                "location": f"body.{field}",
+                                "message": "Invalid integer",
+                                "error_type": "int_parsing",
+                            }
                         )
                         continue
                 if not (lo <= val <= hi):
                     details.append(
-                        {"location": f"body.{field}", "message": f"Value must be in [{lo}, {hi}]", "error_type": "value_error"}
+                        {
+                            "location": f"body.{field}",
+                            "message": f"Value must be in [{lo}, {hi}]",
+                            "error_type": "value_error",
+                        }
                     )
 
             if details:

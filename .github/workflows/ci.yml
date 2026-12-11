@@ -3,29 +3,49 @@ name: CI
 on:
   push:
   pull_request:
+  workflow_dispatch:
 
 permissions:
   contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
 
 jobs:
   quality:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
       - uses: actions/setup-python@v7
         with:
           python-version: "3.12"
           cache: pip
       - run: python -m pip install --upgrade pip
       - run: python -m pip install -e ".[dev,tracking]"
-      - run: python -m ruff check .
-      - run: python -m mlops_project.validate_data --data data/students_sample.csv --contract data/students_contract.json --report reports/validation/ci.json
-      - run: dvc repro
-      - run: dvc repro students/dvc.yaml
+      - name: Lint (ruff check)
+        run: python -m ruff check .
+      - name: Check formatting (ruff format)
+        run: python -m ruff format --check .
+      - name: Validate flights data contract
+        run: python -m mlops_project.validate_data --data data/flights_sample.csv --contract data/flights_contract.json --report reports/validation/lr2.json
+      - name: Validate students data contract
+        run: python -m mlops_project.validate_data --data data/students_sample.csv --contract data/students_contract.json --report reports/validation/ci.json
+      - name: Reproduce root DVC pipeline
+        run: dvc repro
+      - name: Reproduce students DVC pipeline
+        run: dvc repro students/dvc.yaml
       - name: Run tests (pytest + JUnit XML)
         run: python -m pytest -q --junitxml=reports/tests/ci.xml
-      # The quality owner wires the LR7 exporter after lr7-v1 is released.
-      # Until then ci-openapi.json is an explicit outstanding LR8 dependency.
+      - name: Export OpenAPI schema
+        run: python scripts/export_openapi.py --output reports/openapi/ci-openapi.json
+      - name: Smoke training (students)
+        run: |
+          python -m mlops_project.students.preprocess --config students/params.yaml
+          python -m mlops_project.students.split_data --config students/params.yaml
+          python -m mlops_project.students.train --config students/params.yaml
       - name: Upload diagnostic reports
         if: always()
         uses: actions/upload-artifact@v4

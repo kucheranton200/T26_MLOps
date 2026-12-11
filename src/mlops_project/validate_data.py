@@ -17,9 +17,7 @@ def calculate_sha256(file_path: Path | str) -> str:
     return hashlib.sha256(path.read_bytes()).hexdigest()
 
 
-def _validate_cell_type(
-    raw_value: str, expected_type: str
-) -> tuple[bool, Any, str | None]:
+def _validate_cell_type(raw_value: str, expected_type: str) -> tuple[bool, Any, str | None]:
     """Validate and convert cell string value into declared type.
 
     Returns:
@@ -185,26 +183,18 @@ def validate_data(
                     null_errors.append(f"Row {row_num}: empty/null value")
                 continue
 
-            valid_type, parsed_val, type_err = _validate_cell_type(
-                raw_val, expected_type
-            )
+            valid_type, parsed_val, type_err = _validate_cell_type(raw_val, expected_type)
             if not valid_type:
                 type_errors.append(f"Row {row_num}: {type_err}")
                 continue
 
             if has_min and parsed_val < col_min:
-                range_errors.append(
-                    f"Row {row_num}: value {parsed_val} < minimum {col_min}"
-                )
+                range_errors.append(f"Row {row_num}: value {parsed_val} < minimum {col_min}")
             if has_max and parsed_val > col_max:
-                range_errors.append(
-                    f"Row {row_num}: value {parsed_val} > maximum {col_max}"
-                )
+                range_errors.append(f"Row {row_num}: value {parsed_val} > maximum {col_max}")
 
             if allowed_values is not None and parsed_val not in allowed_values:
-                allowed_errors.append(
-                    f"Row {row_num}: value {parsed_val} not in {allowed_values}"
-                )
+                allowed_errors.append(f"Row {row_num}: value {parsed_val} not in {allowed_values}")
 
         checks[f"column_{col_name}_nullability"] = {
             "passed": len(null_errors) == 0,
@@ -270,15 +260,9 @@ def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(
         description="Validate CSV dataset against JSON contract specification."
     )
-    parser.add_argument(
-        "--data", "-d", required=True, help="Path to input CSV data file"
-    )
-    parser.add_argument(
-        "--contract", "-c", required=True, help="Path to JSON contract file"
-    )
-    parser.add_argument(
-        "--report", "-r", required=False, help="Path to output JSON report file"
-    )
+    parser.add_argument("--data", "-d", required=True, help="Path to input CSV data file")
+    parser.add_argument("--contract", "-c", required=True, help="Path to JSON contract file")
+    parser.add_argument("--report", "-r", required=False, help="Path to output JSON report file")
 
     args = parser.parse_args(argv)
 

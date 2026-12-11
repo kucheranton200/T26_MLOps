@@ -82,9 +82,7 @@ def _load_contract_bounds(
     contract_path: Path,
     features: tuple[str, ...],
 ) -> dict[str, tuple[float | None, float | None]]:
-    bounds: dict[str, tuple[float | None, float | None]] = {
-        name: (None, None) for name in features
-    }
+    bounds: dict[str, tuple[float | None, float | None]] = {name: (None, None) for name in features}
     if not contract_path.exists():
         return bounds
 
@@ -273,10 +271,18 @@ class PredictionRequest(BaseModel):
     model_config = ConfigDict(
         extra="forbid",
         strict=True,
-        json_schema_extra={"examples": [{
-            "Age": 20, "Gender": 1, "DaytimeAttendance": 1,
-            "Scholarship": 0, "PrevGrade": 130, "AdmissionGrade": 125,
-        }]},
+        json_schema_extra={
+            "examples": [
+                {
+                    "Age": 20,
+                    "Gender": 1,
+                    "DaytimeAttendance": 1,
+                    "Scholarship": 0,
+                    "PrevGrade": 130,
+                    "AdmissionGrade": 125,
+                }
+            ]
+        },
     )
 
     Age: int = Field(ge=16, le=99)
@@ -343,7 +349,9 @@ def _error(
     details: list[ErrorDetail] | None = None,
 ) -> JSONResponse:
     body = ErrorResponse(
-        error_code=code, message=message, request_id=request.state.request_id,
+        error_code=code,
+        message=message,
+        request_id=request.state.request_id,
         details=details or [],
     )
     return JSONResponse(status_code=status, content=body.model_dump())
@@ -355,13 +363,16 @@ def create_app(
     params_path: str | Path | None = None,
 ) -> FastAPI:
     """Create an app without loading a model until ASGI startup."""
+
     @asynccontextmanager
     async def lifespan(application: FastAPI) -> AsyncIterator[None]:
         with model_lifespan(model_path, contract_path, params_path) as state:
             application.state.model_state = state
             yield
 
-    application = FastAPI(title="Student dropout prediction API", version="0.3.0", lifespan=lifespan)
+    application = FastAPI(
+        title="Student dropout prediction API", version="0.3.0", lifespan=lifespan
+    )
     application.state.model_state = ModelState(ready=False)
     application.state.requests_total = 0
 
@@ -372,7 +383,8 @@ def create_app(
             response = await call_next(request)
         except Exception:
             logging.getLogger(__name__).exception(
-                "Prediction API failure request_id=%s", request.state.request_id,
+                "Prediction API failure request_id=%s",
+                request.state.request_id,
             )
             response = _error(request, 500, "internal_error", "Internal server error")
         response.headers["X-Request-ID"] = request.state.request_id
@@ -383,7 +395,9 @@ def create_app(
     async def validation_error(request: Request, exc: RequestValidationError):
         details = [
             ErrorDetail(
-                location=list(item["loc"]), message=item["msg"], error_type=item["type"],
+                location=list(item["loc"]),
+                message=item["msg"],
+                error_type=item["type"],
             )
             for item in exc.errors()
         ]
@@ -393,20 +407,32 @@ def create_app(
     async def http_error(request: Request, exc: HTTPException):
         codes = {404: "not_found", 405: "method_not_allowed"}
         return _error(
-            request, exc.status_code, codes.get(exc.status_code, "http_error"),
+            request,
+            exc.status_code,
+            codes.get(exc.status_code, "http_error"),
             "Endpoint not found" if exc.status_code == 404 else "HTTP request rejected",
         )
 
     def unavailable(request: Request) -> JSONResponse:
-        return _error(request, 503, "not_ready", "Model is not ready", [
-            ErrorDetail(location=["model"], message="Model is unavailable", error_type="not_ready"),
-        ])
+        return _error(
+            request,
+            503,
+            "not_ready",
+            "Model is not ready",
+            [
+                ErrorDetail(
+                    location=["model"], message="Model is unavailable", error_type="not_ready"
+                ),
+            ],
+        )
 
     @application.get("/healthz", response_model=HealthResponse)
     def healthz():
         return HealthResponse()
 
-    @application.get("/readyz", response_model=ReadyResponse, responses={503: {"model": ErrorResponse}})
+    @application.get(
+        "/readyz", response_model=ReadyResponse, responses={503: {"model": ErrorResponse}}
+    )
     def readyz(request: Request):
         state = application.state.model_state
         if not state.ready or state.model is None:
@@ -424,9 +450,15 @@ def create_app(
             return unavailable(request)
         row, error = validate_and_build_row(payload.model_dump(), state)
         if error is not None:
-            return _error(request, 422, "validation_error", "Request violates data contract", [
-                ErrorDetail(location=["body"], message=error, error_type="value_error"),
-            ])
+            return _error(
+                request,
+                422,
+                "validation_error",
+                "Request violates data contract",
+                [
+                    ErrorDetail(location=["body"], message=error, error_type="value_error"),
+                ],
+            )
         probs = _format_probabilities(state.model, state.model.predict_proba(row)[0])
         return PredictionResponse(
             predicted_class=max(probs, key=probs.get),

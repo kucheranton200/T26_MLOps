@@ -52,9 +52,7 @@ def test_paired_bootstrap_diff_detects_improvement() -> None:
         entry = diff_res[key]
         assert entry["diff"] > 0.0
         assert entry["ci_low"] <= entry["diff"] <= entry["ci_high"]
-        assert entry["ci_width"] == pytest.approx(
-            float(entry["ci_high"]) - float(entry["ci_low"])
-        )
+        assert entry["ci_width"] == pytest.approx(float(entry["ci_high"]) - float(entry["ci_low"]))
         assert entry["significant"] is True
 
 
