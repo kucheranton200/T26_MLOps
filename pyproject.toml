@@ -9,16 +9,24 @@ description = "Учебный ML-проект команды 2 (курс MLOps)"
 readme = "README.md"
 requires-python = ">=3.12"
 dependencies = [
-    "dvc>=3.0.0",
     "numpy>=1.26.0",
     "pyyaml>=6.0",
-    "scikit-learn>=1.4.0",
+    "scikit-learn>=1.9.0",
+    "skops>=0.10",
+    "fastapi>=0.115,<1",
+    "pydantic>=2.9,<3",
+    "uvicorn>=0.30,<1",
 ]
 
 [project.optional-dependencies]
 dev = [
     "ruff",
     "pytest",
+    "httpx>=0.27,<1",
+    "dvc>=3.0.0",
+]
+tracking = [
+    "mlflow>=3.16,<4",
 ]
 
 [tool.setuptools.packages.find]

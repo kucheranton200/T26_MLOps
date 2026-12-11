@@ -114,7 +114,7 @@ def base_params(tmp_path: Path, sample_csv: Path) -> dict:
         },
         "validate": {
             "data_path": str(sample_csv),
-            "contract_path": "data/contract.json",
+            "contract_path": "data/flights_contract.json",
             "report_path": str(reports_dir / "validation" / "lr3.json"),
         },
     }
@@ -138,9 +138,7 @@ class TestPreprocess:
         with open(output, newline="", encoding="utf-8") as f:
             reader = csv.DictReader(f)
             header = reader.fieldnames or []
-        assert "ArrDelay" not in header, (
-            "LEAKAGE DETECTED: ArrDelay must not be a feature column"
-        )
+        assert "ArrDelay" not in header, "LEAKAGE DETECTED: ArrDelay must not be a feature column"
 
     def test_label_column_present(self, base_params: dict) -> None:
         preprocess(base_params)
@@ -213,9 +211,7 @@ class TestSplitData:
             with open(path, newline="", encoding="utf-8") as f:
                 reader = csv.DictReader(f)
                 header = reader.fieldnames or []
-            assert "ArrDelay" not in header, (
-                f"LEAKAGE: ArrDelay found in {key} features"
-            )
+            assert "ArrDelay" not in header, f"LEAKAGE: ArrDelay found in {key} features"
 
     def test_scaler_is_pickle(self, base_params: dict) -> None:
         self._run_full(base_params)
@@ -233,6 +229,7 @@ class TestSplitData:
 
         # Reset outputs and re-run
         import shutil
+
         shutil.rmtree(tmp_path / "split", ignore_errors=True)
         shutil.rmtree(tmp_path / "models", ignore_errors=True)
         split_data(base_params)

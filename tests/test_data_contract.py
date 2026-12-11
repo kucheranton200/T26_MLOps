@@ -12,7 +12,7 @@ from mlops_project.validate_data import validate_data
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
 REFERENCE_DATA = REPO_ROOT / "data" / "flights_sample.csv"
-REFERENCE_CONTRACT = REPO_ROOT / "data" / "contract.json"
+REFERENCE_CONTRACT = REPO_ROOT / "data" / "flights_contract.json"
 
 
 def test_reference_dataset_validity():
@@ -78,6 +78,7 @@ def _create_temp_csv_from_reference(tmp_path: Path, modifier=None) -> Path:
 
 def test_negative_scenario_dephour_out_of_bounds(tmp_path):
     """Negative test 1: DepHour = 25 violates upper bound range [0, 23]."""
+
     def modify(rows):
         # row 0 is header: DepHour, IsWeekend, ArrDelay
         rows[1][0] = "25"
@@ -108,6 +109,7 @@ def test_negative_scenario_dephour_out_of_bounds(tmp_path):
 
 def test_negative_scenario_isweekend_invalid_value(tmp_path):
     """Negative test 2: IsWeekend = 2 violates allowed_values [0, 1]."""
+
     def modify(rows):
         rows[1][1] = "2"
         return rows
@@ -135,6 +137,7 @@ def test_negative_scenario_isweekend_invalid_value(tmp_path):
 
 def test_negative_scenario_missing_column(tmp_path):
     """Negative test 3: Missing required column ArrDelay."""
+
     def modify(rows):
         # Remove ArrDelay column (index 2)
         return [row[:2] for row in rows]
@@ -150,6 +153,7 @@ def test_negative_scenario_missing_column(tmp_path):
 
 def test_negative_scenario_duplicate_rows(tmp_path):
     """Negative test 4: Duplicate rows violate duplicate_rows: 'forbid'."""
+
     def modify(rows):
         # Duplicate row 1
         rows.append(rows[1].copy())
@@ -165,6 +169,7 @@ def test_negative_scenario_duplicate_rows(tmp_path):
 
 def test_negative_scenario_insufficient_rows(tmp_path):
     """Negative test 5: Less rows than minimum_rows."""
+
     def modify(rows):
         # Keep only header and 3 data rows
         return rows[:4]
