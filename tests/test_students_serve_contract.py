@@ -4,6 +4,9 @@ from __future__ import annotations
 
 from pathlib import Path
 
+import pytest
+
+from mlops_project.students import serve
 from mlops_project.students.serve import (
     EARLY_FEATURES,
     ModelState,
@@ -41,16 +44,55 @@ def test_payload_outside_contract_bounds_is_rejected() -> None:
     assert error == "Field 'Age' value 15.0 is below min 16.0"
 
 
-def test_corrupt_skops_artifact_returns_not_ready(tmp_path: Path) -> None:
+def test_corrupt_skops_artifact_fails_startup(tmp_path: Path) -> None:
     model_path = tmp_path / "corrupt.skops"
     model_path.write_bytes(b"not a skops archive")
 
-    state = load_model_state(
-        model_path=model_path,
-        contract_path=CONTRACT_PATH,
-        params_path=PARAMS_PATH,
-    )
+    with pytest.raises(RuntimeError, match="Failed to load skops model"):
+        load_model_state(
+            model_path=model_path,
+            contract_path=CONTRACT_PATH,
+            params_path=PARAMS_PATH,
+        )
 
+
+def test_untrusted_skops_type_is_never_loaded(tmp_path: Path, monkeypatch) -> None:
+    import skops.io as sio
+
+    path = tmp_path / "untrusted.skops"
+    path.write_bytes(b"test artifact")
+    monkeypatch.setattr(sio, "get_untrusted_types", lambda **kwargs: ["custom.Untrusted"])
+
+    def forbidden_load(*args, **kwargs):
+        pytest.fail("Untrusted artifact must be rejected before deserialization")
+
+    monkeypatch.setattr(sio, "load", forbidden_load)
+    with pytest.raises(RuntimeError, match="Untrusted types"):
+        load_model_state(path, CONTRACT_PATH, PARAMS_PATH)
+
+
+def test_model_lifecycle_loads_once_and_releases_on_error(monkeypatch) -> None:
+    state = ModelState(ready=True, model=object(), model_version="test")
+    loads = []
+
+    def load(**kwargs):
+        loads.append(kwargs)
+        return state
+
+    monkeypatch.setattr(serve, "load_model_state", load)
+    with pytest.raises(ValueError, match="request failed"), serve.model_lifespan() as loaded:
+        assert loaded is state
+        assert loaded.ready
+        raise ValueError("request failed")
+    assert len(loads) == 1
+    assert state.model is None
     assert state.ready is False
-    assert state.reason is not None
-    assert state.reason.startswith("Failed to load skops model:")
+
+
+def test_run_server_uses_asgi_app(monkeypatch) -> None:
+    import uvicorn
+
+    calls = []
+    monkeypatch.setattr(uvicorn, "run", lambda app, **kwargs: calls.append((app, kwargs)))
+    serve.run_server(host="127.0.0.1", port=8081)
+    assert calls == [(serve.app, {"host": "127.0.0.1", "port": 8081})]

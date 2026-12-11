@@ -273,9 +273,7 @@ def compare_runs(
         )
         preds_by_feature_set[feature_set] = (y_true, y_pred)
 
-    run_results.sort(
-        key=lambda r: (_FEATURE_SET_ORDER.get(r["feature_set"], 99), r["run_name"])
-    )
+    run_results.sort(key=lambda r: (_FEATURE_SET_ORDER.get(r["feature_set"], 99), r["run_name"]))
 
     paired_diff = None
     if "early" in preds_by_feature_set and "late" in preds_by_feature_set:
