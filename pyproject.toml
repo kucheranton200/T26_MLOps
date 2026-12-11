@@ -24,6 +24,9 @@ dev = [
 tracking = [
     "mlflow>=3.16,<4",
 ]
+orchestration = [
+    "prefect>=3.8,<4",
+]
 
 [tool.setuptools.packages.find]
 where = ["src"]
