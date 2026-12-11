@@ -25,3 +25,15 @@
 | Участник | GitHub login | Роль в ЛР4 | Issue | Личный артефакт |
 |---|---|---|---|---|
 | Кныш Радион | @Z0rko32 | Quality engineer | #72 | src/mlops_project/students/, tests/test_students_pipeline.py, tests/test_students_train.py, docs/evidence/lr4/lr4-evidence-card-Z0rko32.md |
+
+# Роли команды в ЛР6
+
+| Участник | GitHub login | Роль в ЛР6 | Issue | Личный артефакт |
+|---|---|---|---|---|
+| Кныш Радион | @Z0rko32 | Smoke-test engineer | #108 | scripts/container_smoke.py, tests/test_container_smoke.py, docs/evidence/lr6/lr6-evidence-card-Z0rko32.md |
+
+# Роли команды в ЛР5
+
+| Участник | GitHub login | Роль в ЛР5 | Issue | Личный артефакт |
+|---|---|---|---|---|
+| Кныш Радион | @Z0rko32 | Model test engineer | #97 | tests/test_students_model_invariants.py, docs/evidence/lr5/lr5-evidence-card-Z0rko32.md |
