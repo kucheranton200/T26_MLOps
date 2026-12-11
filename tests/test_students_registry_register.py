@@ -167,7 +167,7 @@ rc = registry_main([
     "--model", str(model_path),
     "--quality-report", "reports/prefect/lr9-success/04-evaluation.json",
     "--data", str(data_path),
-    "--source-commit", "{'a' * 40}",
+    "--source-commit", "{"a" * 40}",
     "--tracking-uri", tracking_uri,
     "--output", str(out_manifest),
 ])
