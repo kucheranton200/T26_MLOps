@@ -58,3 +58,13 @@ jobs:
           retention-days: 14
           if-no-files-found: warn
           include-hidden-files: false
+
+  container:
+    needs: quality
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - name: Build immutable image tag
+        run: docker build --tag mlops-students-dropout:${{ github.sha }} .
