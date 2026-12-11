@@ -26,15 +26,13 @@ python -m mlops_project.students.orchestration `
   --minimum-macro-f1 0.40
 ```
 
-## Что будет зафиксировано после интеграции
+## Что зафиксировано на 2026-12-11
 
-- commit SHA и версии Python/Prefect;
-- список stage-файлов и SHA-256;
-- успешный повторный запуск и сравнение хэшей;
-- controlled quality failure с `04-evaluation.json` до исключения;
-- transient retry с первой ошибкой и успешным повтором;
-- CI run, review и ссылки на итоговые PR.
+- `ruff check .`: `All checks passed!`.
+- `pytest -q tests/test_students_orchestration.py` (с `prefect 3.9.8`): `4 passed, 1 skipped`.
+- `pytest -q` (полный локальный прогон): `185 passed, 1 skipped` (до установки `prefect`).
+- Hosted CI на `73360dc` (PR #77): `quality` и `container` — `SUCCESS`.
 
 ## Открытые пункты
 
-Публичный API `orchestration.py`, stage-функции и командные run-артефакты ещё должны прийти из соответствующих ролей. До этого карточка намеренно не содержит выдуманных результатов.
+Ожидается ревью команды по PR #77 (`REVIEW_REQUIRED`).
