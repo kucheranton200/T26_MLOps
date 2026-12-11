@@ -7,10 +7,13 @@ from pathlib import Path
 
 import pytest
 
-pytest.importorskip("prefect")
-
-from mlops_project.students.orchestration import preprocess_stage, validate_stage
-from mlops_project.students.train_orchestration import build_run_summary
+try:
+    from mlops_project.students.orchestration import preprocess_stage, validate_stage
+    from mlops_project.students.train_orchestration import build_run_summary
+except ModuleNotFoundError as exc:
+    if exc.name == "prefect":
+        pytest.skip("LR9 orchestration extra is not installed", allow_module_level=True)
+    raise
 
 
 ROOT = Path(__file__).parents[1]
