@@ -13,6 +13,7 @@ dependencies = [
     "pyyaml>=6.0",
     "scikit-learn>=1.9.0",
     "skops>=0.10",
+    "prometheus-client>=0.26,<1",
 ]
 
 [project.optional-dependencies]
