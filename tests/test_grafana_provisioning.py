@@ -43,9 +43,7 @@ def test_dashboard_has_six_panels_and_required_metrics() -> None:
     assert len(panels) >= 6
 
     all_exprs = " ".join(
-        target.get("expr", "")
-        for panel in panels
-        for target in panel.get("targets", [])
+        target.get("expr", "") for panel in panels for target in panel.get("targets", [])
     )
     for metric in REQUIRED_METRICS:
         assert metric in all_exprs, f"Metric {metric!r} missing from Grafana dashboard"
