@@ -26,13 +26,16 @@ JUnit может включать assertion text: не использовать 
 Семантика путей, хранения и отсутствующих файлов сверена с
 [документацией action](https://github.com/actions/upload-artifact/tree/v4).
 
-## 2. Состояние до релиза ЛР7
+## 2. Состояние после релиза ЛР7
 
-База — опубликованный `lr6-v1/e76e3ff`. В #76 подключены свежие validation/JUnit
-reports и upload. В этой базе ещё нет экспортера OpenAPI ЛР7: третий файл пока
-не производится. Это открытая зависимость от `lr7-v1` и quality owner (#103),
-а не полный положительный результат ЛР8. `container` и CI/security contract test
-принадлежат другим ролям и здесь не реализованы.
+База — опубликованный `lr7-v1` на `7ef9c4d`. После синхронизации #76 с этой
+базой quality run [48749757718](https://github.com/kucheranton200/T26_MLOps/actions/runs/48749757718)
+завершился успешно. Artifact `diagnostics-48749757718-1` скачан и проверен:
+в нём есть `validation/ci.json` и `tests/ci.xml`, но отсутствует
+`openapi/ci-openapi.json`. Поэтому это успешная проверка сохранения двух
+диагностических отчётов, но ещё не полный положительный artifact ЛР8. Экспорт
+OpenAPI и остальные jobs остаются зависимостями владельцев #103, #168 и
+CI/security contract test; их результаты не подменяются этим PR.
 
 ## 3. Заранее назначенный controlled failure
 
@@ -138,7 +141,7 @@ created/expires timestamps и хэши скачанных файлов. На о�
 
 ## 5. Оставшаяся приёмка
 
-- [ ] Полный positive run с тремя reports после подключения принятой ЛР7.
+- [ ] Полный positive run с тремя reports после подключения exporter в quality job.
 - [ ] Итоговые `quality` и `container`, rule проверки merge и независимый review.
 - [ ] Карточка и записка дополнены итоговыми commit/tag после приёмки.
 
