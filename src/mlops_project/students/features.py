@@ -4,6 +4,7 @@ from typing import Any
 
 import pandas as pd
 
+
 def parse_utc_series(series: pd.Series, col_name: str) -> pd.Series:
     raw = series.astype(str).str.strip()
     has_tz = raw.str.endswith("Z") | raw.str.contains(r"[+-]\d{2}:?\d{2}$", regex=True)
