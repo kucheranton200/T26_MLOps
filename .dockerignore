@@ -1,0 +1,52 @@
+# VCS and CI
+.git/
+.gitignore
+.gitattributes
+.github/
+
+# Virtual environments and Python caches
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+*$py.class
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+*.egg-info/
+build/
+dist/
+
+# Secrets and local environment
+.env
+.env.*
+*.pem
+*.key
+
+# Documentation and reports (not needed in image)
+docs/
+reports/
+
+# DVC and MLflow tracking state/artifacts
+.dvc/
+.dvcignore
+mlflow.db
+mlruns/
+mlartifacts/
+
+# Local pipeline intermediate outputs
+students/models/
+students/reports/
+students/data/
+data/raw/
+data/processed/
+models/
+*.pkl
+*.joblib
+*.onnx
+
+# IDE and OS files
+.idea/
+.vscode/
+.DS_Store
+Thumbs.db

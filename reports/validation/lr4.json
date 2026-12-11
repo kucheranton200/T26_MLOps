@@ -1,0 +1,197 @@
+{
+  "contract_version": "2.0.0",
+  "dataset": "student-expulsion-training-sample",
+  "data_file": "data/students_sample.csv",
+  "sha256": "0c383e205124527cde0931896b8df7b67e8d33dbc799ea0b2b1d7cad2220c64c",
+  "rows": 1200,
+  "columns": [
+    "Age",
+    "Gender",
+    "DaytimeAttendance",
+    "Scholarship",
+    "PrevGrade",
+    "AdmissionGrade",
+    "Sem1Enrolled",
+    "Sem1Approved",
+    "Sem1Grade",
+    "Sem2Enrolled",
+    "Sem2Approved",
+    "Sem2Grade",
+    "Target"
+  ],
+  "passed": true,
+  "checks": {
+    "required_columns": {
+      "passed": true,
+      "details": "All 13 required columns present"
+    },
+    "no_extra_columns": {
+      "passed": true,
+      "details": "No unexpected extra columns"
+    },
+    "minimum_rows": {
+      "passed": true,
+      "details": "Row count 1200 meets minimum of 100"
+    },
+    "no_duplicate_rows": {
+      "passed": true,
+      "details": "All 1200 rows are unique"
+    },
+    "column_Age_nullability": {
+      "passed": true,
+      "details": "No null values"
+    },
+    "column_Age_type": {
+      "passed": true,
+      "details": "All values match type 'integer'"
+    },
+    "column_Age_range": {
+      "passed": true,
+      "details": "All values within [16, 99]"
+    },
+    "column_Gender_nullability": {
+      "passed": true,
+      "details": "No null values"
+    },
+    "column_Gender_type": {
+      "passed": true,
+      "details": "All values match type 'integer'"
+    },
+    "column_Gender_allowed_values": {
+      "passed": true,
+      "details": "All values in [0, 1]"
+    },
+    "column_DaytimeAttendance_nullability": {
+      "passed": true,
+      "details": "No null values"
+    },
+    "column_DaytimeAttendance_type": {
+      "passed": true,
+      "details": "All values match type 'integer'"
+    },
+    "column_DaytimeAttendance_allowed_values": {
+      "passed": true,
+      "details": "All values in [0, 1]"
+    },
+    "column_Scholarship_nullability": {
+      "passed": true,
+      "details": "No null values"
+    },
+    "column_Scholarship_type": {
+      "passed": true,
+      "details": "All values match type 'integer'"
+    },
+    "column_Scholarship_allowed_values": {
+      "passed": true,
+      "details": "All values in [0, 1]"
+    },
+    "column_PrevGrade_nullability": {
+      "passed": true,
+      "details": "No null values"
+    },
+    "column_PrevGrade_type": {
+      "passed": true,
+      "details": "All values match type 'integer'"
+    },
+    "column_PrevGrade_range": {
+      "passed": true,
+      "details": "All values within [100, 185]"
+    },
+    "column_AdmissionGrade_nullability": {
+      "passed": true,
+      "details": "No null values"
+    },
+    "column_AdmissionGrade_type": {
+      "passed": true,
+      "details": "All values match type 'integer'"
+    },
+    "column_AdmissionGrade_range": {
+      "passed": true,
+      "details": "All values within [100, 185]"
+    },
+    "column_Sem1Enrolled_nullability": {
+      "passed": true,
+      "details": "No null values"
+    },
+    "column_Sem1Enrolled_type": {
+      "passed": true,
+      "details": "All values match type 'integer'"
+    },
+    "column_Sem1Enrolled_range": {
+      "passed": true,
+      "details": "All values within [5, 7]"
+    },
+    "column_Sem1Approved_nullability": {
+      "passed": true,
+      "details": "No null values"
+    },
+    "column_Sem1Approved_type": {
+      "passed": true,
+      "details": "All values match type 'integer'"
+    },
+    "column_Sem1Approved_range": {
+      "passed": true,
+      "details": "All values within [0, 7]"
+    },
+    "column_Sem1Grade_nullability": {
+      "passed": true,
+      "details": "No null values"
+    },
+    "column_Sem1Grade_type": {
+      "passed": true,
+      "details": "All values match type 'integer'"
+    },
+    "column_Sem1Grade_range": {
+      "passed": true,
+      "details": "All values within [0, 18]"
+    },
+    "column_Sem2Enrolled_nullability": {
+      "passed": true,
+      "details": "No null values"
+    },
+    "column_Sem2Enrolled_type": {
+      "passed": true,
+      "details": "All values match type 'integer'"
+    },
+    "column_Sem2Enrolled_range": {
+      "passed": true,
+      "details": "All values within [5, 7]"
+    },
+    "column_Sem2Approved_nullability": {
+      "passed": true,
+      "details": "No null values"
+    },
+    "column_Sem2Approved_type": {
+      "passed": true,
+      "details": "All values match type 'integer'"
+    },
+    "column_Sem2Approved_range": {
+      "passed": true,
+      "details": "All values within [0, 7]"
+    },
+    "column_Sem2Grade_nullability": {
+      "passed": true,
+      "details": "No null values"
+    },
+    "column_Sem2Grade_type": {
+      "passed": true,
+      "details": "All values match type 'integer'"
+    },
+    "column_Sem2Grade_range": {
+      "passed": true,
+      "details": "All values within [0, 18]"
+    },
+    "column_Target_nullability": {
+      "passed": true,
+      "details": "No null values"
+    },
+    "column_Target_type": {
+      "passed": true,
+      "details": "All values match type 'integer'"
+    },
+    "column_Target_allowed_values": {
+      "passed": true,
+      "details": "All values in [0, 1, 2]"
+    }
+  }
+}
