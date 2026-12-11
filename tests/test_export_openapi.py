@@ -51,9 +51,7 @@ def test_wrong_version_preserves_previous_evidence(tmp_path, monkeypatch, docume
 
 
 def test_missing_api_reports_failure_without_creating_evidence(tmp_path, monkeypatch, capsys):
-    monkeypatch.setattr(
-        export_openapi.importlib, "import_module", lambda name: SimpleNamespace()
-    )
+    monkeypatch.setattr(export_openapi.importlib, "import_module", lambda name: SimpleNamespace())
     output = tmp_path / "schema.json"
     assert export_openapi.main(["--output", str(output)]) == 1
     assert not output.exists()

@@ -140,7 +140,9 @@ def _validate_error_response(
             f"got {body.get('request_id')!r}"
         )
     if body.get("error_code") != "validation_error":
-        raise AssertionError(f"Expected error_code='validation_error', got {body.get('error_code')!r}")
+        raise AssertionError(
+            f"Expected error_code='validation_error', got {body.get('error_code')!r}"
+        )
     if not body.get("message"):
         raise AssertionError("Missing error message in ErrorResponse")
     details = body.get("details")
@@ -225,7 +227,14 @@ def main(argv: list[str] | None = None) -> int:
 
     try:
         report = run_api_contract_smoke(base_url=args.base_url, timeout=args.timeout)
-    except (AssertionError, TypeError, TimeoutError, urllib.error.URLError, OSError, ValueError) as exc:
+    except (
+        AssertionError,
+        TypeError,
+        TimeoutError,
+        urllib.error.URLError,
+        OSError,
+        ValueError,
+    ) as exc:
         print(f"ERROR: {exc}", file=sys.stderr)
         return 1
 
