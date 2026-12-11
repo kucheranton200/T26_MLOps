@@ -168,9 +168,7 @@ def _load_contract_bounds(
     contract_path: Path,
     features: tuple[str, ...],
 ) -> dict[str, tuple[float | None, float | None]]:
-    bounds: dict[str, tuple[float | None, float | None]] = {
-        name: (None, None) for name in features
-    }
+    bounds: dict[str, tuple[float | None, float | None]] = {name: (None, None) for name in features}
     if not contract_path.exists():
         return bounds
 
@@ -394,10 +392,18 @@ class PredictionRequest(BaseModel):
     model_config = ConfigDict(
         extra="forbid",
         strict=True,
-        json_schema_extra={"examples": [{
-            "Age": 20, "Gender": 1, "DaytimeAttendance": 1,
-            "Scholarship": 0, "PrevGrade": 130, "AdmissionGrade": 125,
-        }]},
+        json_schema_extra={
+            "examples": [
+                {
+                    "Age": 20,
+                    "Gender": 1,
+                    "DaytimeAttendance": 1,
+                    "Scholarship": 0,
+                    "PrevGrade": 130,
+                    "AdmissionGrade": 125,
+                }
+            ]
+        },
     )
 
     Age: int = Field(ge=16, le=99)
@@ -486,12 +492,16 @@ def create_app(
             application.state.model_state = state
             yield
 
-    application = FastAPI(title="Student dropout prediction API", version="0.3.0", lifespan=lifespan)
+    application = FastAPI(
+        title="Student dropout prediction API", version="0.3.0", lifespan=lifespan
+    )
     initial_state = ModelState(
         ready=False,
         model_name=_resolve_model_name(),
         model_version=_resolve_model_version(
-            _detect_feature_config(Path(params_path or os.getenv("PARAMS_PATH", DEFAULT_PARAMS_PATH))),
+            _detect_feature_config(
+                Path(params_path or os.getenv("PARAMS_PATH", DEFAULT_PARAMS_PATH))
+            ),
             Path(model_path or os.getenv("MODEL_PATH", DEFAULT_MODEL_PATH)),
         ),
         source_commit=_resolve_source_commit(),
@@ -569,14 +579,20 @@ def create_app(
             503,
             "not_ready",
             "Model is not ready",
-            [ErrorDetail(location=["model"], message="Model is unavailable", error_type="not_ready")],
+            [
+                ErrorDetail(
+                    location=["model"], message="Model is unavailable", error_type="not_ready"
+                )
+            ],
         )
 
     @application.get("/healthz", response_model=HealthResponse)
     def healthz():
         return HealthResponse()
 
-    @application.get("/readyz", response_model=ReadyResponse, responses={503: {"model": ErrorResponse}})
+    @application.get(
+        "/readyz", response_model=ReadyResponse, responses={503: {"model": ErrorResponse}}
+    )
     def readyz(request: Request):
         state = application.state.model_state
         if not state.ready or state.model is None:
@@ -600,7 +616,13 @@ def create_app(
                 422,
                 "validation_error",
                 "Request violates data contract",
-                [ErrorDetail(location=["body"], message=error or "Invalid input", error_type="value_error")],
+                [
+                    ErrorDetail(
+                        location=["body"],
+                        message=error or "Invalid input",
+                        error_type="value_error",
+                    )
+                ],
             )
         probs = _format_probabilities(state.model, state.model.predict_proba(row)[0])
         predicted_class = max(probs, key=probs.get)
@@ -803,4 +825,3 @@ def main() -> None:
 
 if __name__ == "__main__":
     main()
-
