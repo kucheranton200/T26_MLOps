@@ -5,7 +5,13 @@ from __future__ import annotations
 import json
 from pathlib import Path
 
+import pytest
 import yaml
+
+pytestmark = pytest.mark.skipif(
+    not Path("monitoring/grafana").exists() and not Path(".git").exists(),
+    reason="monitoring/grafana is not copied into the minimal Docker build context",
+)
 
 DATASOURCE_PATH = Path("monitoring/grafana/provisioning/datasources/prometheus.yml")
 DASHBOARD_PROV_PATH = Path("monitoring/grafana/provisioning/dashboards/mlops.yml")
