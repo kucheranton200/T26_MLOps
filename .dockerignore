@@ -2,7 +2,6 @@
 .git/
 .gitignore
 .gitattributes
-.github/
 
 # Virtual environments and Python caches
 .venv/
