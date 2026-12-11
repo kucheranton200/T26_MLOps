@@ -1,0 +1,12 @@
+{
+"lab": "lr10",
+"variant": 10,
+"team": "team-2",
+"owner": "Vikabh",
+"role": "gate_and_rejected_candidate_owner",
+"model_name": "team-2-students-dropout-classifier",
+"decision": "rejected",
+"reason": "macro_f1_below_minimum_threshold",
+"minimum_macro_f1": 1.1,
+"champion_modified": false
+}
