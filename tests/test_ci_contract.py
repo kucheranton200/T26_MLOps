@@ -107,7 +107,10 @@ def validate_ci_workflow(
         for step in container_steps:
             if isinstance(step, dict) and str(step.get("uses", "")).startswith("actions/checkout"):
                 with_cfg = step.get("with", {})
-                if not isinstance(with_cfg, dict) or with_cfg.get("persist-credentials") is not False:
+                if (
+                    not isinstance(with_cfg, dict)
+                    or with_cfg.get("persist-credentials") is not False
+                ):
                     raise ValueError(
                         "actions/checkout in 'container' job must set 'persist-credentials: false'"
                     )
@@ -116,7 +119,8 @@ def validate_ci_workflow(
     upload_steps = [
         step
         for step in quality_steps
-        if isinstance(step, dict) and str(step.get("uses", "")).startswith("actions/upload-artifact")
+        if isinstance(step, dict)
+        and str(step.get("uses", "")).startswith("actions/upload-artifact")
     ]
     if require_lr8_full or upload_steps:
         if not upload_steps:
