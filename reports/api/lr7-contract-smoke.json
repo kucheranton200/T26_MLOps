@@ -1,0 +1,142 @@
+{
+  "base_url": "http://127.0.0.1:8081",
+  "api_version": "0.3.0",
+  "healthz": {
+    "status": "ok"
+  },
+  "readyz": {
+    "status": "ready",
+    "model_version": "early-9bb914497048"
+  },
+  "passed": true,
+  "cases": [
+    {
+      "case": "valid",
+      "request": {
+        "Age": 20,
+        "Gender": 1,
+        "DaytimeAttendance": 1,
+        "Scholarship": 0,
+        "PrevGrade": 130,
+        "AdmissionGrade": 125
+      },
+      "expected_status": 200,
+      "actual_status": 200,
+      "request_id": "smoke-valid-2b58338b",
+      "response_headers": {
+        "X-Request-ID": "smoke-valid-2b58338b"
+      },
+      "passed": true,
+      "response": {
+        "predicted_class": "Enrolled",
+        "probabilities": {
+          "Dropout": 0.3800613345088945,
+          "Enrolled": 0.539510256432707,
+          "Graduate": 0.08042840905839845
+        },
+        "model_version": "early-9bb914497048",
+        "request_id": "smoke-valid-2b58338b"
+      }
+    },
+    {
+      "case": "out_of_range",
+      "request": {
+        "Age": 10,
+        "Gender": 1,
+        "DaytimeAttendance": 1,
+        "Scholarship": 0,
+        "PrevGrade": 130,
+        "AdmissionGrade": 125
+      },
+      "expected_status": 422,
+      "actual_status": 422,
+      "request_id": "smoke-out_of_range-227b44ef",
+      "response_headers": {
+        "X-Request-ID": "smoke-out_of_range-227b44ef"
+      },
+      "passed": true,
+      "response": {
+        "error_code": "validation_error",
+        "message": "Request violates API contract",
+        "request_id": "smoke-out_of_range-227b44ef",
+        "details": [
+          {
+            "location": [
+              "body",
+              "Age"
+            ],
+            "message": "Input should be greater than or equal to 16",
+            "error_type": "greater_than_equal"
+          }
+        ]
+      }
+    },
+    {
+      "case": "unknown_field",
+      "request": {
+        "Age": 20,
+        "Gender": 1,
+        "DaytimeAttendance": 1,
+        "Scholarship": 0,
+        "PrevGrade": 130,
+        "AdmissionGrade": 125,
+        "Sem1Grade": 14
+      },
+      "expected_status": 422,
+      "actual_status": 422,
+      "request_id": "smoke-unknown_field-cc1f1069",
+      "response_headers": {
+        "X-Request-ID": "smoke-unknown_field-cc1f1069"
+      },
+      "passed": true,
+      "response": {
+        "error_code": "validation_error",
+        "message": "Request violates API contract",
+        "request_id": "smoke-unknown_field-cc1f1069",
+        "details": [
+          {
+            "location": [
+              "body",
+              "Sem1Grade"
+            ],
+            "message": "Extra inputs are not permitted",
+            "error_type": "extra_forbidden"
+          }
+        ]
+      }
+    },
+    {
+      "case": "wrong_type",
+      "request": {
+        "Age": "19",
+        "Gender": 1,
+        "DaytimeAttendance": 1,
+        "Scholarship": 0,
+        "PrevGrade": 130,
+        "AdmissionGrade": 125
+      },
+      "expected_status": 422,
+      "actual_status": 422,
+      "request_id": "smoke-wrong_type-2b9f37bc",
+      "response_headers": {
+        "X-Request-ID": "smoke-wrong_type-2b9f37bc"
+      },
+      "passed": true,
+      "response": {
+        "error_code": "validation_error",
+        "message": "Request violates API contract",
+        "request_id": "smoke-wrong_type-2b9f37bc",
+        "details": [
+          {
+            "location": [
+              "body",
+              "Age"
+            ],
+            "message": "Input should be a valid integer",
+            "error_type": "int_type"
+          }
+        ]
+      }
+    }
+  ]
+}

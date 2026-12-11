@@ -30,6 +30,7 @@ def _validate_evaluation_inputs(
         if np.any(np.isnan(proba_arr)) or np.any(proba_arr < 0.0) or np.any(proba_arr > 1.0):
             raise ValueError("Probabilities must be in [0.0, 1.0]")
 
+
 def test_compute_metrics_expected_values() -> None:
     y_true = np.array([0, 1, 2, 0, 1, 2])
     y_pred = np.array([0, 1, 2, 0, 2, 2])
@@ -54,6 +55,7 @@ def test_compute_metrics_expected_values() -> None:
     assert result["f1_dropout"] == pytest.approx(1.0)
     assert result["f1_graduate"] == pytest.approx(0.8, abs=1e-5)
 
+
 def test_evaluation_rejects_mismatched_lengths() -> None:
     y_true = np.array([0, 1, 2])
     y_pred = np.array([0, 1])
@@ -61,17 +63,21 @@ def test_evaluation_rejects_mismatched_lengths() -> None:
     with pytest.raises(ValueError, match="Length mismatch"):
         _validate_evaluation_inputs(y_true, y_pred)
 
+
 def test_evaluation_validates_probability_range() -> None:
     y_true = np.array([0, 1, 2])
     y_pred = np.array([0, 1, 2])
-    invalid_proba = np.array([
-        [1.2, -0.2, 0.0],
-        [0.1, 0.8, 0.1],
-        [0.0, 0.2, 0.8],
-    ])
+    invalid_proba = np.array(
+        [
+            [1.2, -0.2, 0.0],
+            [0.1, 0.8, 0.1],
+            [0.0, 0.2, 0.8],
+        ]
+    )
 
     with pytest.raises(ValueError, match=r"Probabilities must be in \[0\.0, 1\.0\]"):
         _validate_evaluation_inputs(y_true, y_pred, proba=invalid_proba)
+
 
 def test_evaluation_raises_on_single_class() -> None:
     y_true = np.array([2, 2, 2])
