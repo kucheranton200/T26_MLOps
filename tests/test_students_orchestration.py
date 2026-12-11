@@ -9,9 +9,8 @@ import pytest
 
 pytest.importorskip("prefect")
 
-from mlops_project.students.evaluate_gate import evaluate_stage  # noqa: E402
-from mlops_project.students.orchestration import preprocess_stage, validate_stage  # noqa: E402
-from mlops_project.students.train_orchestration import build_run_summary  # noqa: E402
+from mlops_project.students.orchestration import preprocess_stage, validate_stage
+from mlops_project.students.train_orchestration import build_run_summary
 
 
 ROOT = Path(__file__).parents[1]
