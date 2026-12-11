@@ -1,19 +1,27 @@
-"""Minimal HTTP service for student dropout predictions (Lab 6, variant 10)."""
+"""Strict FastAPI prediction contract (Lab 7, students variant)."""
 
 from __future__ import annotations
 
 import hashlib
 import json
+import logging
+import math
 import os
+import re
 import uuid
 import zipfile
+from collections.abc import AsyncIterator, Iterator
+from contextlib import asynccontextmanager, contextmanager
 from dataclasses import dataclass
-from http import HTTPStatus
-from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
-from typing import Any
+from typing import Any, Literal, Self
 
 import numpy as np
+from fastapi import FastAPI, Request
+from fastapi.exceptions import RequestValidationError
+from fastapi.responses import JSONResponse
+from pydantic import BaseModel, ConfigDict, Field, model_validator
+from starlette.exceptions import HTTPException
 
 DEFAULT_HOST = "0.0.0.0"
 DEFAULT_PORT = 8080
@@ -32,6 +40,7 @@ EARLY_FEATURES: tuple[str, ...] = (
 
 CLASS_NAMES: tuple[str, ...] = ("Dropout", "Enrolled", "Graduate")
 
+
 @dataclass
 class ModelState:
     ready: bool
@@ -41,9 +50,18 @@ class ModelState:
     expected_features: tuple[str, ...] = EARLY_FEATURES
     feature_bounds: dict[str, tuple[float | None, float | None]] | None = None
 
+
+def _resolve_request_id(headers: Any) -> str:
+    incoming = headers.get("X-Request-ID") if headers is not None else None
+    if incoming and re.fullmatch(r"[A-Za-z0-9._:-]{1,128}", incoming):
+        return incoming
+    return str(uuid.uuid4())
+
+
 def _sha256_prefix(path: Path, length: int = 12) -> str:
     digest = hashlib.sha256(path.read_bytes()).hexdigest()
     return digest[:length]
+
 
 def _detect_feature_config(params_path: Path) -> str:
     if not params_path.exists():
@@ -58,6 +76,7 @@ def _detect_feature_config(params_path: Path) -> str:
     except OSError:
         pass
     return "early"
+
 
 def _load_contract_bounds(
     contract_path: Path,
@@ -86,6 +105,7 @@ def _load_contract_bounds(
 
     return bounds
 
+
 def _extract_estimator_and_features(model: Any) -> tuple[Any, list[str] | None]:
     if hasattr(model, "feature_names_in_"):
         return model, [str(x) for x in model.feature_names_in_]
@@ -99,12 +119,13 @@ def _extract_estimator_and_features(model: Any) -> tuple[Any, list[str] | None]:
                 return model, [str(x) for x in step.feature_names_in_]
     return model, None
 
+
 def load_model_state(
     model_path: str | Path | None = None,
     contract_path: str | Path | None = None,
     params_path: str | Path | None = None,
 ) -> ModelState:
-    """Load skops model safely once and verify schema and contract bounds."""
+    """Load skops model once: 503-ready state when missing, fail loudly if corrupted."""
     m_path = Path(model_path or os.getenv("MODEL_PATH", DEFAULT_MODEL_PATH))
     c_path = Path(contract_path or os.getenv("CONTRACT_PATH", DEFAULT_CONTRACT_PATH))
     p_path = Path(params_path or os.getenv("PARAMS_PATH", DEFAULT_PARAMS_PATH))
@@ -113,11 +134,7 @@ def load_model_state(
     try:
         bounds = _load_contract_bounds(c_path, EARLY_FEATURES)
     except (OSError, ValueError, TypeError, json.JSONDecodeError) as exc:
-        return ModelState(
-            ready=False,
-            reason=f"Invalid contract file: {exc}",
-            expected_features=EARLY_FEATURES,
-        )
+        raise RuntimeError(f"Invalid contract file at {c_path}: {exc}") from exc
 
     if not m_path.exists() or not m_path.is_file():
         return ModelState(
@@ -132,12 +149,7 @@ def load_model_state(
 
         untrusted = sio.get_untrusted_types(file=m_path)
         if untrusted:
-            return ModelState(
-                ready=False,
-                reason="Untrusted types detected in skops artifact",
-                expected_features=EARLY_FEATURES,
-                feature_bounds=bounds,
-            )
+            raise RuntimeError("Untrusted types detected in skops artifact")
         model = sio.load(m_path, trusted=[])
     except (
         OSError,
@@ -148,32 +160,16 @@ def load_model_state(
         AttributeError,
         zipfile.BadZipFile,
     ) as exc:
-        return ModelState(
-            ready=False,
-            reason=f"Failed to load skops model: {exc}",
-            expected_features=EARLY_FEATURES,
-            feature_bounds=bounds,
-        )
+        raise RuntimeError(f"Failed to load skops model: {exc}") from exc
 
     _, model_features = _extract_estimator_and_features(model)
     if model_features is not None and tuple(model_features) != EARLY_FEATURES:
-        return ModelState(
-            ready=False,
-            reason=(
-                f"Feature mismatch: expected {list(EARLY_FEATURES)}, "
-                f"got {model_features}"
-            ),
-            expected_features=EARLY_FEATURES,
-            feature_bounds=bounds,
+        raise RuntimeError(
+            f"Feature mismatch: expected {list(EARLY_FEATURES)}, got {model_features}"
         )
 
     if not hasattr(model, "predict_proba"):
-        return ModelState(
-            ready=False,
-            reason="Loaded model does not support predict_proba",
-            expected_features=EARLY_FEATURES,
-            feature_bounds=bounds,
-        )
+        raise RuntimeError("Loaded model does not support predict_proba")
 
     sha_prefix = _sha256_prefix(m_path, length=12)
     model_version = f"{feature_config}-{sha_prefix}"
@@ -186,6 +182,25 @@ def load_model_state(
         expected_features=EARLY_FEATURES,
         feature_bounds=bounds,
     )
+
+
+@contextmanager
+def model_lifespan(
+    model_path: str | Path | None = None,
+    contract_path: str | Path | None = None,
+    params_path: str | Path | None = None,
+) -> Iterator[ModelState]:
+    state = load_model_state(
+        model_path=model_path,
+        contract_path=contract_path,
+        params_path=params_path,
+    )
+    try:
+        yield state
+    finally:
+        state.model = None
+        state.ready = False
+
 
 def validate_and_build_row(
     payload: Any,
@@ -227,6 +242,7 @@ def validate_and_build_row(
 
     return np.array([values], dtype=float), None
 
+
 def _format_probabilities(model: Any, probs_row: np.ndarray) -> dict[str, float]:
     classes = getattr(model, "classes_", None)
     result: dict[str, float] = {name: 0.0 for name in CLASS_NAMES}
@@ -251,129 +267,196 @@ def _format_probabilities(model: Any, probs_row: np.ndarray) -> dict[str, float]
 
     return result
 
-def create_handler(state: ModelState) -> type[BaseHTTPRequestHandler]:
-    class StudentDropoutHandler(BaseHTTPRequestHandler):
-        protocol_version = "HTTP/1.1"
 
-        def _send_json(self, status_code: int, body: dict[str, Any]) -> None:
-            raw = json.dumps(body, ensure_ascii=False).encode("utf-8")
-            self.send_response(status_code)
-            self.send_header("Content-Type", "application/json; charset=utf-8")
-            self.send_header("Content-Length", str(len(raw)))
-            self.end_headers()
-            self.wfile.write(raw)
+class PredictionRequest(BaseModel):
+    # Bounds are pinned to data contract 2.0.0; the schema test detects drift.
+    model_config = ConfigDict(
+        extra="forbid",
+        strict=True,
+        json_schema_extra={"examples": [{
+            "Age": 20, "Gender": 1, "DaytimeAttendance": 1,
+            "Scholarship": 0, "PrevGrade": 130, "AdmissionGrade": 125,
+        }]},
+    )
 
-        def do_GET(self) -> None:
-            path = self.path.split("?", 1)[0]
-            if path == "/healthz":
-                self._send_json(HTTPStatus.OK, {"status": "ok"})
-                return
+    Age: int = Field(ge=16, le=99)
+    Gender: int = Field(ge=0, le=1)
+    DaytimeAttendance: int = Field(ge=0, le=1)
+    Scholarship: int = Field(ge=0, le=1)
+    PrevGrade: int = Field(ge=100, le=185)
+    AdmissionGrade: int = Field(ge=100, le=185)
 
-            if path == "/readyz":
-                if not state.ready or state.model is None:
-                    self._send_json(
-                        HTTPStatus.SERVICE_UNAVAILABLE,
-                        {
-                            "status": "not_ready",
-                            "reason": state.reason or "Model is not loaded",
-                        },
-                    )
-                    return
-                self._send_json(
-                    HTTPStatus.OK,
-                    {
-                        "status": "ready",
-                        "model_version": state.model_version,
-                    },
-                )
-                return
 
-            self._send_json(HTTPStatus.NOT_FOUND, {"error": "Not found"})
+class Probabilities(BaseModel):
+    model_config = ConfigDict(extra="forbid", strict=True, allow_inf_nan=False)
 
-        def do_POST(self) -> None:
-            path = self.path.split("?", 1)[0]
-            if path != "/predict":
-                self._send_json(HTTPStatus.NOT_FOUND, {"error": "Not found"})
-                return
+    Dropout: float = Field(ge=0, le=1)
+    Enrolled: float = Field(ge=0, le=1)
+    Graduate: float = Field(ge=0, le=1)
 
-            request_id = str(uuid.uuid4())
-            if not state.ready or state.model is None:
-                self._send_json(
-                    HTTPStatus.SERVICE_UNAVAILABLE,
-                    {
-                        "error": "Model is not ready",
-                        "reason": state.reason or "Model is not loaded",
-                        "request_id": request_id,
-                    },
-                )
-                return
 
-            content_length_raw = self.headers.get("Content-Length", "0")
-            try:
-                content_length = int(content_length_raw)
-            except ValueError:
-                self._send_json(
-                    HTTPStatus.UNPROCESSABLE_ENTITY,
-                    {"detail": "Invalid Content-Length", "request_id": request_id},
-                )
-                return
+class PredictionResponse(BaseModel):
+    model_config = ConfigDict(extra="forbid", strict=True)
 
-            raw_body = self.rfile.read(max(content_length, 0))
-            try:
-                payload = json.loads(raw_body.decode("utf-8"))
-            except (UnicodeDecodeError, json.JSONDecodeError):
-                self._send_json(
-                    HTTPStatus.UNPROCESSABLE_ENTITY,
-                    {"detail": "Invalid JSON payload", "request_id": request_id},
-                )
-                return
+    predicted_class: Literal["Dropout", "Enrolled", "Graduate"]
+    probabilities: Probabilities
+    model_version: str = Field(min_length=1)
+    request_id: str = Field(min_length=1, max_length=128)
 
-            row, err = validate_and_build_row(payload, state)
-            if err is not None or row is None:
-                self._send_json(
-                    HTTPStatus.UNPROCESSABLE_ENTITY,
-                    {"detail": err, "request_id": request_id},
-                )
-                return
+    @model_validator(mode="after")
+    def consistent_prediction(self) -> Self:
+        probs = self.probabilities.model_dump()
+        if not math.isclose(sum(probs.values()), 1.0, rel_tol=0, abs_tol=1e-5):
+            raise ValueError("Probabilities must sum to one")
+        if probs[self.predicted_class] != max(probs.values()):
+            raise ValueError("Predicted class must have maximum probability")
+        return self
 
-            probs = state.model.predict_proba(row)[0]
-            prob_map = _format_probabilities(state.model, probs)
-            pred_idx = int(np.argmax(probs))
-            predicted_class = CLASS_NAMES[pred_idx] if 0 <= pred_idx < len(CLASS_NAMES) else str(pred_idx)
 
-            self._send_json(
-                HTTPStatus.OK,
-                {
-                    "predicted_class": predicted_class,
-                    "probabilities": prob_map,
-                    "model_version": state.model_version,
-                    "request_id": request_id,
-                },
+class ErrorDetail(BaseModel):
+    location: list[str | int]
+    message: str
+    error_type: str
+
+
+class ErrorResponse(BaseModel):
+    error_code: str
+    message: str
+    request_id: str = Field(min_length=1, max_length=128)
+    details: list[ErrorDetail]
+
+
+class HealthResponse(BaseModel):
+    status: Literal["ok"] = "ok"
+
+
+class ReadyResponse(BaseModel):
+    status: Literal["ready"] = "ready"
+    model_version: str = Field(min_length=1)
+
+
+def _error(
+    request: Request,
+    status: int,
+    code: str,
+    message: str,
+    details: list[ErrorDetail] | None = None,
+) -> JSONResponse:
+    body = ErrorResponse(
+        error_code=code, message=message, request_id=request.state.request_id,
+        details=details or [],
+    )
+    return JSONResponse(status_code=status, content=body.model_dump())
+
+
+def create_app(
+    model_path: str | Path | None = None,
+    contract_path: str | Path | None = None,
+    params_path: str | Path | None = None,
+) -> FastAPI:
+    """Create an app without loading a model until ASGI startup."""
+    @asynccontextmanager
+    async def lifespan(application: FastAPI) -> AsyncIterator[None]:
+        with model_lifespan(model_path, contract_path, params_path) as state:
+            application.state.model_state = state
+            yield
+
+    application = FastAPI(title="Student dropout prediction API", version="0.3.0", lifespan=lifespan)
+    application.state.model_state = ModelState(ready=False)
+    application.state.requests_total = 0
+
+    @application.middleware("http")
+    async def correlate_request(request: Request, call_next):
+        request.state.request_id = _resolve_request_id(request.headers)
+        try:
+            response = await call_next(request)
+        except Exception:
+            logging.getLogger(__name__).exception(
+                "Prediction API failure request_id=%s", request.state.request_id,
             )
+            response = _error(request, 500, "internal_error", "Internal server error")
+        response.headers["X-Request-ID"] = request.state.request_id
+        application.state.requests_total += 1
+        return response
 
-        def log_message(self, format: str, *args: Any) -> None:
-            # Suppress noisy default stderr access logs per request
-            return
+    @application.exception_handler(RequestValidationError)
+    async def validation_error(request: Request, exc: RequestValidationError):
+        details = [
+            ErrorDetail(
+                location=list(item["loc"]), message=item["msg"], error_type=item["type"],
+            )
+            for item in exc.errors()
+        ]
+        return _error(request, 422, "validation_error", "Request violates API contract", details)
 
-    return StudentDropoutHandler
+    @application.exception_handler(HTTPException)
+    async def http_error(request: Request, exc: HTTPException):
+        codes = {404: "not_found", 405: "method_not_allowed"}
+        return _error(
+            request, exc.status_code, codes.get(exc.status_code, "http_error"),
+            "Endpoint not found" if exc.status_code == 404 else "HTTP request rejected",
+        )
 
-def run_server(
-    host: str = DEFAULT_HOST,
-    port: int = DEFAULT_PORT,
-    state: ModelState | None = None,
-) -> None:
-    resolved_state = state if state is not None else load_model_state()
-    handler = create_handler(resolved_state)
-    server = ThreadingHTTPServer((host, port), handler)
-    try:
-        server.serve_forever()
-    finally:
-        server.server_close()
+    def unavailable(request: Request) -> JSONResponse:
+        return _error(request, 503, "not_ready", "Model is not ready", [
+            ErrorDetail(location=["model"], message="Model is unavailable", error_type="not_ready"),
+        ])
+
+    @application.get("/healthz", response_model=HealthResponse)
+    def healthz():
+        return HealthResponse()
+
+    @application.get("/readyz", response_model=ReadyResponse, responses={503: {"model": ErrorResponse}})
+    def readyz(request: Request):
+        state = application.state.model_state
+        if not state.ready or state.model is None:
+            return unavailable(request)
+        return ReadyResponse(model_version=state.model_version)
+
+    @application.post(
+        "/predict",
+        response_model=PredictionResponse,
+        responses={422: {"model": ErrorResponse}, 503: {"model": ErrorResponse}},
+    )
+    def predict(payload: PredictionRequest, request: Request):
+        state = application.state.model_state
+        if not state.ready or state.model is None:
+            return unavailable(request)
+        row, error = validate_and_build_row(payload.model_dump(), state)
+        if error is not None:
+            return _error(request, 422, "validation_error", "Request violates data contract", [
+                ErrorDetail(location=["body"], message=error, error_type="value_error"),
+            ])
+        probs = _format_probabilities(state.model, state.model.predict_proba(row)[0])
+        return PredictionResponse(
+            predicted_class=max(probs, key=probs.get),
+            probabilities=Probabilities(**probs),
+            model_version=state.model_version,
+            request_id=request.state.request_id,
+        )
+
+    @application.get("/metrics")
+    def metrics() -> dict[str, int]:
+        return {"requests_total": application.state.requests_total}
+
+    return application
+
+
+app = create_app()
+
+
+def run_server(host: str = DEFAULT_HOST, port: int = DEFAULT_PORT) -> None:
+    import uvicorn
+
+    uvicorn.run(app, host=host, port=port)
+
 
 def main() -> None:
-    host = os.getenv("APP_HOST", DEFAULT_HOST)
-    port = int(os.getenv("APP_PORT", str(DEFAULT_PORT)))
-    run_server(host=host, port=port)
+    run_server(
+        host=os.getenv("APP_HOST", DEFAULT_HOST),
+        port=int(os.getenv("APP_PORT", str(DEFAULT_PORT))),
+    )
+
 
 if __name__ == "__main__":
     main()
