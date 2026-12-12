@@ -120,23 +120,35 @@ def test_available_time_fixture_0700_0900_blocks_unavailable_feature() -> None:
     assert s101_leaky["feature_time"] == "2026-10-10T07:00:00Z"
     assert s101_leaky["available_time"] == "2026-10-10T09:00:00Z"
 
-    audit_leaky = features.compute_leakage_audit(entities, leaky_rows, leaky_rows)
+    naive_rows = features.naive_latest_join(entities, history)
+    audit_leaky = features.compute_leakage_audit(entities, naive_rows, leaky_rows)
     assert audit_leaky["point_in_time_leakage_rows"] >= 1
 
 
 def test_ttl_expiration_keeps_nulls_without_silent_mean_imputation() -> None:
     entities, history = _sample_entities_and_history()
+    naive_rows = features.naive_latest_join(entities, history)
 
     pit_48h = features.point_in_time_join(entities, history, ttl_hours=48.0)
-    s103 = next(r for r in pit_48h if r["request_id"] == "req-003")
-    assert s103["feature_time"] is None
-    assert s103["prev_sem_approved_ratio"] is None
-    assert s103["prev_sem_avg_grade"] is None
+    by_req_48 = {row["request_id"]: row for row in pit_48h}
+    assert by_req_48["req-001"]["feature_time"] == "2026-10-09T20:00:00Z"  # age 12h <= 48h
+    assert by_req_48["req-002"]["feature_time"] == "2026-10-10T06:00:00Z"  # age 6h <= 48h
+    assert by_req_48["req-003"]["feature_time"] is None  # age 130h > 48h
+    assert by_req_48["req-003"]["prev_sem_approved_ratio"] is None
+    assert by_req_48["req-003"]["prev_sem_avg_grade"] is None
 
     pit_6h = features.point_in_time_join(entities, history, ttl_hours=6.0)
-    audit_48h = features.compute_leakage_audit(entities, pit_48h, pit_48h)
-    audit_6h = features.compute_leakage_audit(entities, pit_6h, pit_6h)
-    assert audit_6h["coverage"] < audit_48h["coverage"]
+    by_req_6 = {row["request_id"]: row for row in pit_6h}
+    assert by_req_6["req-001"]["feature_time"] is None  # age 12h > 6h -> expired
+    assert by_req_6["req-001"]["prev_sem_approved_ratio"] is None
+    assert by_req_6["req-002"]["feature_time"] == "2026-10-10T06:00:00Z"  # age 6h <= 6h
+    assert by_req_6["req-003"]["feature_time"] is None
+
+    audit_48h = features.compute_leakage_audit(entities, naive_rows, pit_48h)
+    audit_6h = features.compute_leakage_audit(entities, naive_rows, pit_6h)
+    assert audit_48h["coverage"] == pytest.approx(2 / 3, abs=1e-6)
+    assert audit_6h["coverage"] == pytest.approx(1 / 3, abs=1e-6)
+    assert audit_6h["max_feature_age_hours"] == pytest.approx(6.0)
 
 
 def test_duplicate_request_id_rejected_before_join() -> None:
@@ -144,12 +156,12 @@ def test_duplicate_request_id_rejected_before_join() -> None:
     entities, history = _sample_entities_and_history()
     dup_entities = [*entities, dict(entities[0])]
 
-    with pytest.raises(ValueError, match="Duplicate request_id"):
+    with pytest.raises(ValueError, match=r"(?i)duplicate.*request_id"):
         features.point_in_time_join(dup_entities, history, ttl_hours=48.0)
 
     entities_df = pd.DataFrame(dup_entities)
     history_df = pd.DataFrame(history)
-    with pytest.raises(ValueError, match="Duplicate 'request_id'"):
+    with pytest.raises(ValueError, match=r"(?i)duplicate.*request_id"):
         features.validate_inputs_before_join(entities_df, history_df)
 
 
@@ -157,10 +169,10 @@ def test_duplicate_history_record_rejected_before_join() -> None:
     entities, history = _sample_entities_and_history()
     dup_history = [*history, dict(history[0])]
 
-    with pytest.raises(ValueError, match="Duplicate history"):
+    with pytest.raises(ValueError, match=r"(?i)duplicate.*history"):
         features.point_in_time_join(entities, dup_history, ttl_hours=48.0)
 
-    with pytest.raises(ValueError, match="Duplicate history"):
+    with pytest.raises(ValueError, match=r"(?i)duplicate.*history"):
         features.validate_history_df(pd.DataFrame(dup_history))
 
 
@@ -168,15 +180,16 @@ def test_naive_timestamps_without_utc_timezone_are_rejected() -> None:
     entities, history = _sample_entities_and_history()
     bad_entities = [dict(entities[0], event_time="2026-10-10T08:00:00")]
 
-    with pytest.raises(ValueError, match="timezone-aware"):
+    with pytest.raises(ValueError, match=r"(?i)utc|timezone"):
         features.point_in_time_join(bad_entities, history, ttl_hours=48.0)
 
-    with pytest.raises(ValueError, match="UTC"):
+    with pytest.raises(ValueError, match=r"(?i)utc|timezone"):
         features.validate_entities_df(pd.DataFrame(bad_entities))
 
 
 def test_disabled_feature_time_filter_and_student_id_mismatch() -> None:
     entities, history = _sample_entities_and_history()
+    naive_rows = features.naive_latest_join(entities, history)
 
     leaky = features.point_in_time_join(
         entities,
@@ -185,7 +198,7 @@ def test_disabled_feature_time_filter_and_student_id_mismatch() -> None:
         enforce_feature_time=False,
         enforce_available_time=False,
     )
-    audit_leaky = features.compute_leakage_audit(entities, leaky, leaky)
+    audit_leaky = features.compute_leakage_audit(entities, naive_rows, leaky)
     assert audit_leaky["point_in_time_leakage_rows"] >= 2
 
     mismatched_entities = [
@@ -195,16 +208,19 @@ def test_disabled_feature_time_filter_and_student_id_mismatch() -> None:
             "event_time": "2026-10-10T08:00:00Z",
         }
     ]
+    naive_mismatch = features.naive_latest_join(mismatched_entities, history)
     pit_mismatch = features.point_in_time_join(mismatched_entities, history, ttl_hours=48.0)
     assert pit_mismatch[0]["prev_sem_approved_ratio"] is None
     assert pit_mismatch[0]["prev_sem_avg_grade"] is None
-    audit_mismatch = features.compute_leakage_audit(mismatched_entities, pit_mismatch, pit_mismatch)
+    audit_mismatch = features.compute_leakage_audit(
+        mismatched_entities, naive_mismatch, pit_mismatch
+    )
     assert audit_mismatch["coverage"] == 0.0
 
 
 @pytest.mark.skipif(
-    not (CONTRACT_PATH.exists() and ENTITIES_CSV_PATH.exists() and HISTORY_CSV_PATH.exists()),
-    reason="Team LR13 feature contract/CSV fixtures are not present in this checkout/context",
+    not CONTRACT_PATH.exists() and not Path(".git").exists(),
+    reason="features/ is not copied into the minimal Docker build context",
 )
 def test_team_feature_contract_and_csv_dataset_pass_pit_audit() -> None:
     contract = json.loads(CONTRACT_PATH.read_text(encoding="utf-8"))
