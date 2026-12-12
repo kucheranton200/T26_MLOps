@@ -260,13 +260,8 @@ def load_model_state(
 
         untrusted = sio.get_untrusted_types(file=m_path)
         if untrusted:
-            return _not_ready_state(
-                reason="Untrusted types detected in skops artifact",
-                model_name=model_name,
-                model_version=model_version,
-                source_commit=source_commit,
-                bounds=bounds,
-            )
+            # LR7 contract: untrusted artifacts fail fast before deserialization.
+            raise RuntimeError(f"Untrusted types detected in skops artifact: {untrusted}")
         model = sio.load(m_path, trusted=[])
     except (
         OSError,
@@ -277,13 +272,10 @@ def load_model_state(
         AttributeError,
         zipfile.BadZipFile,
     ) as exc:
-        return _not_ready_state(
-            reason=f"Failed to load skops model: {exc}",
-            model_name=model_name,
-            model_version=model_version,
-            source_commit=source_commit,
-            bounds=bounds,
-        )
+        if isinstance(exc, RuntimeError) and str(exc).startswith("Untrusted types"):
+            raise
+        # LR7 contract: a corrupt model artifact prevents the service from starting.
+        raise RuntimeError(f"Failed to load skops model: {exc}") from exc
 
     _, model_features = _extract_estimator_and_features(model)
     if model_features is not None and tuple(model_features) != EARLY_FEATURES:

@@ -310,9 +310,14 @@ def test_openapi_contract_and_data_bounds(client):
 def test_docs_and_metrics(client):
     assert client.get("/docs").status_code == 200
     assert "/openapi.json" in client.get("/docs").text
-    before = client.get("/metrics").json()["requests_total"]
+    # LR11: /metrics exposes Prometheus text format instead of a JSON counter.
+    response = client.get("/metrics")
+    assert response.status_code == 200
+    assert response.headers["content-type"].startswith("text/plain")
     client.get("/healthz")
-    assert client.get("/metrics").json()["requests_total"] >= before + 2
+    body = client.get("/metrics").text
+    assert "http_requests_total" in body
+    assert 'route="/healthz"' in body
 
 
 def test_contract_boundary_values_are_accepted(client):
