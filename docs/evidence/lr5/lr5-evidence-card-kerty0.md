@@ -5,7 +5,7 @@
 **Репозиторий:** https://github.com/kucheranton200/T26_MLOps
 **Ветка:** `data/lr5-conftest`
 **Issue / PR:** #124 / PR #125
-**Тег:** `lr4-v1` _(ставится после слияния всех PR по ЛР4)_
+**Тег:** [`lr5-v1`](https://github.com/kucheranton200/T26_MLOps/releases/tag/lr5-v1)
 
 ---
 
@@ -25,4 +25,5 @@ python -m pytest -q
 ```
 
 - `ruff check .` — `All checks passed!`
-- `pytest -q` — `49 passed`
+- Role-specific run before final integration: `49 passed`; final integrated run on `main`: `62 passed` (see `reports/tests/lr5-pass.xml`).
+- Итоговый прогон LR5 после объединения всех тестовых PR: `62 passed`; JUnit XML сохранён в `reports/tests/lr5-pass.xml`.
