@@ -4,12 +4,18 @@ from __future__ import annotations
 
 from pathlib import Path
 
+import pytest
 import yaml
 
 REPO_ROOT = Path(__file__).parent.parent
 PROM_CONFIG = REPO_ROOT / "monitoring" / "prometheus" / "prometheus.yml"
 ALERTS_CONFIG = REPO_ROOT / "monitoring" / "prometheus" / "alerts.yml"
 COMPOSE_MONITORING = REPO_ROOT / "monitoring" / "compose.monitoring.yaml"
+
+pytestmark = pytest.mark.skipif(
+    not (REPO_ROOT / "monitoring" / "prometheus").exists() and not (REPO_ROOT / ".git").exists(),
+    reason="monitoring/prometheus is not copied into the minimal Docker build context",
+)
 
 
 def test_prometheus_config_has_target_and_alerts() -> None:
