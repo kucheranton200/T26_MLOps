@@ -104,10 +104,7 @@ def test_insufficient_evidence_triggers_hold() -> None:
 
 
 def test_drift_only_triggers_investigate_without_retraining() -> None:
-    joined = [
-        {"request_id": f"r{i}", "y_true": i % 3, "y_pred": i % 3}
-        for i in range(15)
-    ]
+    joined = [{"request_id": f"r{i}", "y_true": i % 3, "y_pred": i % 3} for i in range(15)]
     decision = decide_monitoring_action(
         data_errors=[],
         max_psi=0.45,
@@ -121,10 +118,7 @@ def test_drift_only_triggers_investigate_without_retraining() -> None:
 
 
 def test_quality_degradation_triggers_retraining_review_and_healthy_no_action() -> None:
-    bad_joined = [
-        {"request_id": f"r{i}", "y_true": i % 3, "y_pred": 2}
-        for i in range(15)
-    ]
+    bad_joined = [{"request_id": f"r{i}", "y_true": i % 3, "y_pred": 2} for i in range(15)]
     degraded = decide_monitoring_action(
         data_errors=[],
         max_psi=0.10,
@@ -135,10 +129,7 @@ def test_quality_degradation_triggers_retraining_review_and_healthy_no_action() 
     )
     assert degraded["decision"] == "retraining_review"
 
-    good_joined = [
-        {"request_id": f"r{i}", "y_true": i % 3, "y_pred": i % 3}
-        for i in range(15)
-    ]
+    good_joined = [{"request_id": f"r{i}", "y_true": i % 3, "y_pred": i % 3} for i in range(15)]
     healthy = decide_monitoring_action(
         data_errors=[],
         max_psi=0.05,

@@ -100,7 +100,9 @@ def join_mature_cohort(
 
     cutoff_ts = as_of.timestamp() - maturity_days * 86400
     mature_preds = [
-        p for p in predictions if datetime.fromisoformat(str(p["event_time"])).timestamp() <= cutoff_ts
+        p
+        for p in predictions
+        if datetime.fromisoformat(str(p["event_time"])).timestamp() <= cutoff_ts
     ]
 
     joined: list[dict[str, Any]] = []
