@@ -1,0 +1,59 @@
+validate:
+  data_path: data/students_sample.csv
+  contract_path: data/students_contract.json
+  report_path: students/reports/validation.json
+
+features:
+  config: early
+  input_data: data/students_sample.csv
+  output_data: students/data/processed/students.csv
+  target_col: Target
+  early:
+    - Age
+    - Gender
+    - DaytimeAttendance
+    - Scholarship
+    - PrevGrade
+    - AdmissionGrade
+  late:
+    - Age
+    - Gender
+    - DaytimeAttendance
+    - Scholarship
+    - PrevGrade
+    - AdmissionGrade
+    - Sem1Enrolled
+    - Sem1Approved
+    - Sem1Grade
+    - Sem2Enrolled
+    - Sem2Approved
+    - Sem2Grade
+
+split:
+  input_data: students/data/processed/students.csv
+  train_path: students/data/split/X_train.csv
+  test_path: students/data/split/X_test.csv
+  train_labels: students/data/split/y_train.csv
+  test_labels: students/data/split/y_test.csv
+  test_size: 0.2
+  random_state: 42
+
+train:
+  X_train: students/data/split/X_train.csv
+  y_train: students/data/split/y_train.csv
+  model_path: students/models/model.skops
+  run_path: students/reports/run.json
+  model: logreg
+  logreg_c: 1.0
+  seed: 42
+
+evaluate:
+  X_test: students/data/split/X_test.csv
+  y_test: students/data/split/y_test.csv
+  model_path: students/models/model.skops
+  metrics_path: students/reports/metrics.json
+  predictions_path: students/data/eval/test_predictions.csv
+  run_path: students/reports/run.json
+
+mlflow:
+  experiment: student-dropout
