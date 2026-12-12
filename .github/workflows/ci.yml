@@ -24,7 +24,7 @@ jobs:
           python-version: "3.12"
           cache: pip
       - run: python -m pip install --upgrade pip
-      - run: python -m pip install -e ".[dev,tracking]"
+      - run: python -m pip install -e ".[dev,tracking,orchestration]"
       - name: Lint (ruff check)
         run: python -m ruff check .
       - name: Check formatting (ruff format)
@@ -46,6 +46,16 @@ jobs:
           python -m mlops_project.students.preprocess --config students/params.yaml
           python -m mlops_project.students.split_data --config students/params.yaml
           python -m mlops_project.students.train --config students/params.yaml
+      - name: Smoke Prefect flow (LR9)
+        run: |
+          python -m mlops_project.students.orchestration \
+            --data data/students_sample.csv \
+            --contract data/students_contract.json \
+            --run-dir /tmp/ci-lr9-prefect \
+            --model /tmp/ci-lr9-prefect/model.skops \
+            --feature-config early \
+            --random-state 42 \
+            --minimum-macro-f1 0.40
       - name: Upload diagnostic reports
         if: always()
         uses: actions/upload-artifact@v4
