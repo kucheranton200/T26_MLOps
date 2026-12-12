@@ -1,0 +1,180 @@
+schema: '2.0'
+stages:
+  validate:
+    cmd: python -m mlops_project.validate_data --data data/students_sample.csv 
+      --contract data/students_contract.json --report 
+      students/reports/validation.json
+    deps:
+    - path: data/students_contract.json
+      hash: md5
+      md5: 5e820d648e15adf826c62ae40561822d
+      size: 2497
+    - path: data/students_sample.csv
+      hash: md5
+      md5: 314f0d463b0b21b9be7a17012f4e6c76
+      size: 39503
+    - path: src/mlops_project/validate_data.py
+      hash: md5
+      md5: 73d9d1a418fb66f5bf9797741c537a1d
+      size: 10526
+    params:
+      students/params.yaml:
+        validate:
+          data_path: data/students_sample.csv
+          contract_path: data/students_contract.json
+          report_path: students/reports/validation.json
+    outs:
+    - path: students/reports/validation.json
+      hash: md5
+      md5: ffa000147a2aa237abfd4eaf55729c0c
+      size: 5324
+  preprocess:
+    cmd: python -m mlops_project.students.preprocess --config 
+      students/params.yaml
+    deps:
+    - path: data/students_sample.csv
+      hash: md5
+      md5: 314f0d463b0b21b9be7a17012f4e6c76
+      size: 39503
+    - path: src/mlops_project/students/preprocess.py
+      hash: md5
+      md5: b31d94d6109ce7412a3d6f7e2885b0b5
+      size: 3794
+    params:
+      students/params.yaml:
+        features:
+          config: early
+          input_data: data/students_sample.csv
+          output_data: students/data/processed/students.csv
+          target_col: Target
+          early:
+          - Age
+          - Gender
+          - DaytimeAttendance
+          - Scholarship
+          - PrevGrade
+          - AdmissionGrade
+          late:
+          - Age
+          - Gender
+          - DaytimeAttendance
+          - Scholarship
+          - PrevGrade
+          - AdmissionGrade
+          - Sem1Enrolled
+          - Sem1Approved
+          - Sem1Grade
+          - Sem2Enrolled
+          - Sem2Approved
+          - Sem2Grade
+    outs:
+    - path: students/data/processed/students.csv
+      hash: md5
+      md5: 43936fe610c4fe9ddb0a64304e6aa756
+      size: 24074
+  split:
+    cmd: python -m mlops_project.students.split_data --config 
+      students/params.yaml
+    deps:
+    - path: src/mlops_project/students/split_data.py
+      hash: md5
+      md5: 97bf72c7e012010fc8ce0d1a81e48d6e
+      size: 4114
+    - path: students/data/processed/students.csv
+      hash: md5
+      md5: 43936fe610c4fe9ddb0a64304e6aa756
+      size: 24074
+    params:
+      students/params.yaml:
+        split:
+          input_data: students/data/processed/students.csv
+          train_path: students/data/split/X_train.csv
+          test_path: students/data/split/X_test.csv
+          train_labels: students/data/split/y_train.csv
+          test_labels: students/data/split/y_test.csv
+          test_size: 0.2
+          random_state: 42
+    outs:
+    - path: students/data/split/X_test.csv
+      hash: md5
+      md5: fe3ccff3c03afe3a490a2737c840b29a
+      size: 4387
+    - path: students/data/split/X_train.csv
+      hash: md5
+      md5: ba9ac9de10b000886391799cd5774b2c
+      size: 17347
+    - path: students/data/split/y_test.csv
+      hash: md5
+      md5: ae9c6c34335d3ac7f0c0134b7d55dd5a
+      size: 728
+    - path: students/data/split/y_train.csv
+      hash: md5
+      md5: 2205c4f1d206fd05e7b1be3f25dff635
+      size: 2888
+  train:
+    cmd: python -m mlops_project.students.train --config students/params.yaml
+    deps:
+    - path: src/mlops_project/students/train.py
+      hash: md5
+      md5: 7b1876e60e24b66f111afe3ec7fefe09
+      size: 9096
+    - path: students/data/split/X_train.csv
+      hash: md5
+      md5: ba9ac9de10b000886391799cd5774b2c
+      size: 17347
+    - path: students/data/split/y_train.csv
+      hash: md5
+      md5: 2205c4f1d206fd05e7b1be3f25dff635
+      size: 2888
+    params:
+      students/params.yaml:
+        train:
+          X_train: students/data/split/X_train.csv
+          y_train: students/data/split/y_train.csv
+          model_path: students/models/model.skops
+          run_path: students/reports/run.json
+          model: logreg
+          logreg_c: 1.0
+          seed: 42
+    outs:
+    - path: students/models/model.skops
+      hash: md5
+      md5: 3607ca9df63b36bfb06ef2785893b3a6
+      size: 23766
+  evaluate:
+    cmd: python -m mlops_project.students.evaluate --config students/params.yaml
+    deps:
+    - path: src/mlops_project/students/evaluate.py
+      hash: md5
+      md5: 8efaf95e346e36fafe1e4dd6b82a3b91
+      size: 6870
+    - path: students/data/split/X_test.csv
+      hash: md5
+      md5: fe3ccff3c03afe3a490a2737c840b29a
+      size: 4387
+    - path: students/data/split/y_test.csv
+      hash: md5
+      md5: ae9c6c34335d3ac7f0c0134b7d55dd5a
+      size: 728
+    - path: students/models/model.skops
+      hash: md5
+      md5: 3607ca9df63b36bfb06ef2785893b3a6
+      size: 23766
+    params:
+      students/params.yaml:
+        evaluate:
+          X_test: students/data/split/X_test.csv
+          y_test: students/data/split/y_test.csv
+          model_path: students/models/model.skops
+          metrics_path: students/reports/metrics.json
+          predictions_path: students/data/eval/test_predictions.csv
+          run_path: students/reports/run.json
+    outs:
+    - path: students/data/eval/test_predictions.csv
+      hash: md5
+      md5: 7d4b1508e4bc5607e125685a44fa69f5
+      size: 1215
+    - path: students/reports/metrics.json
+      hash: md5
+      md5: ad571dafb8fe08ba984d9191664782d3
+      size: 151

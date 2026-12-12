@@ -1,17 +1,18 @@
 schema: '2.0'
 stages:
   validate:
-    cmd: python -m mlops_project.validate_data --data data/flights_sample.csv 
-      --contract data/contract.json --report reports/validation/lr3.json
+    cmd: python -m mlops_project.validate_data --data data/students_sample.csv 
+      --contract data/students_contract.json --report 
+      reports/validation/lr4.json
     deps:
-    - path: data/contract.json
+    - path: data/students_contract.json
       hash: md5
-      md5: e9f4d94575df056ef8bfa9636aea8f81
-      size: 604
-    - path: data/flights_sample.csv
+      md5: 5e820d648e15adf826c62ae40561822d
+      size: 2497
+    - path: data/students_sample.csv
       hash: md5
-      md5: 10dc0a0d72cc6cc3795e536296e7eb24
-      size: 214
+      md5: 314f0d463b0b21b9be7a17012f4e6c76
+      size: 39503
     - path: src/mlops_project/validate_data.py
       hash: md5
       md5: 73d9d1a418fb66f5bf9797741c537a1d
@@ -19,52 +20,61 @@ stages:
     params:
       params.yaml:
         validate:
-          data_path: data/flights_sample.csv
-          contract_path: data/contract.json
-          report_path: reports/validation/lr3.json
+          data_path: data/students_sample.csv
+          contract_path: data/students_contract.json
+          report_path: reports/validation/lr4.json
     outs:
-    - path: reports/validation/lr3.json
+    - path: reports/validation/lr4.json
       hash: md5
-      md5: 9dd0e7fe9662038270e52e8a92f76121
-      size: 1679
+      md5: 3d1ebe152ce1dec402c2a0fed738d873
+      size: 5128
   preprocess:
     cmd: python -m mlops_project.preprocess --config params.yaml
     deps:
-    - path: data/flights_sample.csv
+    - path: data/students_sample.csv
       hash: md5
-      md5: 10dc0a0d72cc6cc3795e536296e7eb24
-      size: 214
+      md5: 314f0d463b0b21b9be7a17012f4e6c76
+      size: 39503
     - path: src/mlops_project/preprocess.py
       hash: md5
-      md5: 87a68a7d0729e0de8a378165c37e47d7
-      size: 4033
+      md5: 9dc1f14dd57996618b9887c0d7cbc175
+      size: 5074
     params:
       params.yaml:
         prepare:
-          input_data: data/flights_sample.csv
-          output_data: data/processed/flights_processed.csv
-          target_col: ArrDelay
-          target_threshold: 15
+          input_data: data/students_sample.csv
+          output_data: data/processed/students_processed.csv
+          target_col: Target
           feature_cols:
-          - DepHour
-          - IsWeekend
+          - Age
+          - Gender
+          - DaytimeAttendance
+          - Scholarship
+          - PrevGrade
+          - AdmissionGrade
+          - Sem1Enrolled
+          - Sem1Approved
+          - Sem1Grade
+          - Sem2Enrolled
+          - Sem2Approved
+          - Sem2Grade
           drop_duplicates: true
     outs:
-    - path: data/processed/flights_processed.csv
-      hash: md5
-      md5: 5d6d2b579a8791e43b32dc5dc93c3392
-      size: 209
     - path: data/processed/preprocess_summary.json
       hash: md5
-      md5: 927f215876e1d16831986608a1317529
-      size: 250
+      md5: 3815d77ce0ea405be223d3c5b79778fd
+      size: 312
+    - path: data/processed/students_processed.csv
+      hash: md5
+      md5: 30bce364ef710ab2495b0bfd5faa26ca
+      size: 40703
   split:
     cmd: python -m mlops_project.split_data --config params.yaml
     deps:
-    - path: data/processed/flights_processed.csv
+    - path: data/processed/students_processed.csv
       hash: md5
-      md5: 5d6d2b579a8791e43b32dc5dc93c3392
-      size: 209
+      md5: 30bce364ef710ab2495b0bfd5faa26ca
+      size: 40703
     - path: src/mlops_project/split_data.py
       hash: md5
       md5: 4e01d996a56a0fcabb82436e9abc23a2
@@ -72,7 +82,7 @@ stages:
     params:
       params.yaml:
         split:
-          input_data: data/processed/flights_processed.csv
+          input_data: data/processed/students_processed.csv
           train_path: data/split/X_train.csv
           test_path: data/split/X_test.csv
           train_labels: data/split/y_train.csv
@@ -84,35 +94,35 @@ stages:
     outs:
     - path: data/split/X_test.csv
       hash: md5
-      md5: 25e2939adabb533af422f30e4fd407d2
-      size: 220
+      md5: 36dddda962b18c3a865271078f7c71bb
+      size: 57273
     - path: data/split/X_train.csv
       hash: md5
-      md5: ef5b616c543ef5c1953f5807b71cd936
-      size: 788
+      md5: 646c64449d77df6f88855d10573860d3
+      size: 228590
     - path: data/split/y_test.csv
       hash: md5
-      md5: 39e20eb3c8b00d9f5adfb4e85c3cc1a0
-      size: 22
+      md5: 6557a5f7650ece201f6517b164446b5d
+      size: 727
     - path: data/split/y_train.csv
       hash: md5
-      md5: 81d4db4faabdc095d32acb5795563c89
-      size: 64
+      md5: 9a5c0c06dc695e4031fb05cb39166b66
+      size: 2887
     - path: models/scaler.pkl
       hash: md5
-      md5: 52a25785ccac4a8006b216126093c51a
-      size: 456
+      md5: 58c5f9422fc6ecfe2005736c6680c057
+      size: 696
   train:
     cmd: python -m mlops_project.train --config params.yaml
     deps:
     - path: data/split/X_train.csv
       hash: md5
-      md5: ef5b616c543ef5c1953f5807b71cd936
-      size: 788
+      md5: 646c64449d77df6f88855d10573860d3
+      size: 228590
     - path: data/split/y_train.csv
       hash: md5
-      md5: 81d4db4faabdc095d32acb5795563c89
-      size: 64
+      md5: 9a5c0c06dc695e4031fb05cb39166b66
+      size: 2887
     - path: src/mlops_project/train.py
       hash: md5
       md5: 83ce3a700a0c5047327626d7d8696685
@@ -131,23 +141,23 @@ stages:
     outs:
     - path: models/model.pkl
       hash: md5
-      md5: cd957d0458f06fb778bea6ada76dbcb7
-      size: 684
+      md5: 4c59294def7a3fa5ab950c568dc97a2a
+      size: 982
   evaluate:
     cmd: python -m mlops_project.evaluate --config params.yaml
     deps:
     - path: data/split/X_test.csv
       hash: md5
-      md5: 25e2939adabb533af422f30e4fd407d2
-      size: 220
+      md5: 36dddda962b18c3a865271078f7c71bb
+      size: 57273
     - path: data/split/y_test.csv
       hash: md5
-      md5: 39e20eb3c8b00d9f5adfb4e85c3cc1a0
-      size: 22
+      md5: 6557a5f7650ece201f6517b164446b5d
+      size: 727
     - path: models/model.pkl
       hash: md5
-      md5: cd957d0458f06fb778bea6ada76dbcb7
-      size: 684
+      md5: 4c59294def7a3fa5ab950c568dc97a2a
+      size: 982
     - path: src/mlops_project/evaluate.py
       hash: md5
       md5: 9474f415b4cc64759ccf1439f954547d
@@ -163,5 +173,5 @@ stages:
     outs:
     - path: reports/metrics.json
       hash: md5
-      md5: 92141284279cf3456dd9ad8c9dc974b9
-      size: 120
+      md5: bb51eed12bb9f369198f98f5d39472e7
+      size: 133
