@@ -178,7 +178,9 @@ def test_real_skops_roundtrip(split_params: dict) -> None:
     assert "macro_f1" in metrics
 
 
-def test_real_mlflow_logging(split_params: dict, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+def test_real_mlflow_logging(
+    split_params: dict, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
     pytest.importorskip("skops")
     mlflow = pytest.importorskip("mlflow")
     monkeypatch.setenv("MLFLOW_TRACKING_URI", f"sqlite:///{tmp_path / 'mlflow.db'}")
