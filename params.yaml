@@ -40,5 +40,5 @@ evaluate:
 
 validate:
   data_path: data/flights_sample.csv
-  contract_path: data/contract.json
+  contract_path: data/flights_contract.json
   report_path: reports/validation/lr3.json

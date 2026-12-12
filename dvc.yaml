@@ -3,12 +3,12 @@ stages:
     cmd: >-
       python -m mlops_project.validate_data
       --data data/flights_sample.csv
-      --contract data/contract.json
+      --contract data/flights_contract.json
       --report reports/validation/lr3.json
     deps:
       - src/mlops_project/validate_data.py
       - data/flights_sample.csv
-      - data/contract.json
+      - data/flights_contract.json
     params:
       - params.yaml:
           - validate
