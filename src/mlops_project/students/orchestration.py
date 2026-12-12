@@ -1,10 +1,17 @@
+import argparse
 import json
+import sys
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
 import pandas as pd
-from prefect import task
+import yaml
+from prefect import flow, task
+
+from .evaluate_gate import EVALUATE_TASK_RETRIES, evaluate_stage
+from .split_data import split_data
+from .train_orchestration import TRAIN_TASK_RETRIES, build_run_summary, train_stage
 
 
 def validate_stage(
@@ -235,3 +242,247 @@ def preprocess(
         run_dir=run_dir,
         simulate_transient_failure=simulate_transient_failure,
     )
+
+
+@task(name="split", retries=0)
+def split(params_path: str | Path) -> dict[str, str]:
+    """Prefect task stratified train/test split without retries."""
+    params = load_params(params_path)
+    x_train, x_test, y_train, y_test = split_data(params)
+    return {
+        "X_train": str(x_train),
+        "X_test": str(x_test),
+        "y_train": str(y_train),
+        "y_test": str(y_test),
+    }
+
+
+@task(name="train", retries=TRAIN_TASK_RETRIES)
+def train(
+    x_train_path: str | Path,
+    y_train_path: str | Path,
+    model_path: str | Path,
+    run_dir: str | Path,
+    *,
+    c_param: float = 1.0,
+    max_iter: int = 500,
+    random_state: int = 42,
+    features_config: str = "early",
+) -> dict[str, Any]:
+    """Prefect task обучения skops-модели без retries."""
+    return train_stage(
+        x_train_path=x_train_path,
+        y_train_path=y_train_path,
+        model_path=model_path,
+        run_dir=run_dir,
+        c_param=c_param,
+        max_iter=max_iter,
+        random_state=random_state,
+        features_config=features_config,
+    )
+
+
+@task(name="evaluate", retries=EVALUATE_TASK_RETRIES)
+def evaluate(
+    x_test_path: str | Path,
+    y_test_path: str | Path,
+    model_path: str | Path,
+    run_dir: str | Path,
+    minimum_macro_f1: float = 0.40,
+) -> dict[str, Any]:
+    """Prefect task оценки качества и quality gate без retries."""
+    return evaluate_stage(
+        x_test_path=x_test_path,
+        y_test_path=y_test_path,
+        model_path=model_path,
+        run_dir=run_dir,
+        minimum_macro_f1=minimum_macro_f1,
+    )
+
+
+def _write_run_params(
+    run_dir: Path,
+    data_path: Path,
+    feature_config: str,
+    test_size: float,
+    random_state: int,
+) -> Path:
+    prepared_path = run_dir / "prepared.csv"
+    split_dir = run_dir / "split"
+    params = {
+        "features": {
+            "config": feature_config,
+            "input_data": str(data_path),
+            "output_data": str(prepared_path),
+            "target_col": "Target",
+        },
+        "split": {
+            "input_data": str(prepared_path),
+            "train_path": str(split_dir / "X_train.csv"),
+            "test_path": str(split_dir / "X_test.csv"),
+            "train_labels": str(split_dir / "y_train.csv"),
+            "test_labels": str(split_dir / "y_test.csv"),
+            "test_size": float(test_size),
+            "random_state": int(random_state),
+        },
+    }
+    params_path = run_dir / "params.yaml"
+    params_path.write_text(
+        yaml.safe_dump(params, sort_keys=False, allow_unicode=True),
+        encoding="utf-8",
+    )
+    return params_path
+
+
+@flow(name="student-dropout-training")
+def student_dropout_training(
+    data_path: str | Path = "data/students_sample.csv",
+    contract_path: str | Path = "data/students_contract.json",
+    run_dir: str | Path = "reports/prefect/lr9-success",
+    model_path: str | Path = "students/models/lr9-model.skops",
+    feature_config: str = "early",
+    random_state: int = 42,
+    test_size: float = 0.2,
+    logreg_c: float = 1.0,
+    max_iter: int = 500,
+    minimum_macro_f1: float = 0.40,
+    simulate_transient_failure: bool = False,
+) -> dict[str, Any]:
+    """Единый Prefect-flow: validate -> preprocess -> split -> train -> evaluate."""
+    out_dir = Path(run_dir)
+    out_dir.mkdir(parents=True, exist_ok=True)
+    params_path = _write_run_params(
+        run_dir=out_dir,
+        data_path=Path(data_path),
+        feature_config=feature_config,
+        test_size=test_size,
+        random_state=random_state,
+    )
+
+    validation_report: dict[str, Any] | None = None
+    preprocess_report: dict[str, Any] | None = None
+    training_report: dict[str, Any] | None = None
+    evaluation_report: dict[str, Any] | None = None
+
+    try:
+        validation_report = validate(
+            data_path=data_path,
+            contract_path=contract_path,
+            run_dir=out_dir,
+        )
+        preprocess_report = preprocess(
+            params_path=params_path,
+            run_dir=out_dir,
+            simulate_transient_failure=simulate_transient_failure,
+        )
+        split_paths = split(params_path=params_path)
+        training_report = train(
+            x_train_path=split_paths["X_train"],
+            y_train_path=split_paths["y_train"],
+            model_path=model_path,
+            run_dir=out_dir,
+            c_param=logreg_c,
+            max_iter=max_iter,
+            random_state=random_state,
+            features_config=feature_config,
+        )
+        evaluation_report = evaluate(
+            x_test_path=split_paths["X_test"],
+            y_test_path=split_paths["y_test"],
+            model_path=model_path,
+            run_dir=out_dir,
+            minimum_macro_f1=minimum_macro_f1,
+        )
+    except Exception:
+        eval_file = out_dir / "04-evaluation.json"
+        if evaluation_report is None and eval_file.exists():
+            evaluation_report = json.loads(eval_file.read_text(encoding="utf-8"))
+        build_run_summary(
+            out_dir,
+            flow_name="student-dropout-training",
+            status="failed",
+            validation=validation_report,
+            preprocess=preprocess_report,
+            training=training_report,
+            evaluation=evaluation_report,
+        )
+        raise
+
+    return build_run_summary(
+        out_dir,
+        flow_name="student-dropout-training",
+        status="completed",
+        validation=validation_report,
+        preprocess=preprocess_report,
+        training=training_report,
+        evaluation=evaluation_report,
+    )
+
+
+def main(argv: list[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(
+        description="Unified Prefect flow: student-dropout-training (Lab 9)"
+    )
+    parser.add_argument("--data", default="data/students_sample.csv", help="Input CSV path")
+    parser.add_argument(
+        "--contract",
+        default="data/students_contract.json",
+        help="Data contract JSON path",
+    )
+    parser.add_argument("--run-dir", required=True, help="Directory for stage reports & summary")
+    parser.add_argument(
+        "--model",
+        default="students/models/lr9-model.skops",
+        help="Output path for model.skops",
+    )
+    parser.add_argument(
+        "--feature-config",
+        choices=["early", "late"],
+        default="early",
+        help="Feature configuration",
+    )
+    parser.add_argument("--random-state", type=int, default=42, help="Random seed")
+    parser.add_argument("--test-size", type=float, default=0.2, help="Test split ratio")
+    parser.add_argument("--C", dest="logreg_c", type=float, default=1.0, help="LogReg C param")
+    parser.add_argument("--max-iter", type=int, default=500, help="Max LogReg iterations")
+    parser.add_argument(
+        "--minimum-macro-f1",
+        type=float,
+        default=0.40,
+        help="Minimum macro-F1 quality gate threshold",
+    )
+    parser.add_argument(
+        "--simulate-transient-failure",
+        action="store_true",
+        help="Simulate one transient failure in preprocess to demonstrate retries",
+    )
+    args = parser.parse_args(argv)
+
+    try:
+        summary = student_dropout_training(
+            data_path=args.data,
+            contract_path=args.contract,
+            run_dir=args.run_dir,
+            model_path=args.model,
+            feature_config=args.feature_config,
+            random_state=args.random_state,
+            test_size=args.test_size,
+            logreg_c=args.logreg_c,
+            max_iter=args.max_iter,
+            minimum_macro_f1=args.minimum_macro_f1,
+            simulate_transient_failure=args.simulate_transient_failure,
+        )
+    except (OSError, ValueError, TypeError, ImportError) as exc:
+        print(f"ERROR: {exc}", file=sys.stderr)
+        return 1
+
+    eval_info = summary["stages"]["evaluate"]
+    print(
+        f"Flow student-dropout-training COMPLETED: "
+        f"macro_f1={eval_info['macro_f1']:.6f} -> {args.run_dir}/run-summary.json"
+    )
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
