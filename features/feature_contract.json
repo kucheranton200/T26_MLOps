@@ -1,0 +1,45 @@
+{
+  "contract_version": "1.0.0",
+  "lab": "lr13",
+  "variant": 10,
+  "domain": "student_dropout",
+  "entity_key": "student_id",
+  "request_id_col": "request_id",
+  "target_col": "Target",
+  "timestamps": {
+    "event_time": {
+      "column": "event_time",
+      "timezone": "UTC",
+      "description": "Момент наступления события / точки оценки признаков для запроса"
+    },
+    "feature_time": {
+      "column": "feature_time",
+      "timezone": "UTC",
+      "description": "Момент, к которому относятся исторические значения признаков студента"
+    },
+    "available_time": {
+      "column": "available_time",
+      "timezone": "UTC",
+      "description": "Момент, начиная с которого признаки фактически доступны в хранилище"
+    }
+  },
+  "ttl_hours": 48,
+  "features": [
+    {
+      "name": "prev_sem_approved_ratio",
+      "dtype": "float64",
+      "nullable": false,
+      "allowed_missing_rate": 0.0
+    },
+    {
+      "name": "prev_sem_avg_grade",
+      "dtype": "float64",
+      "nullable": true,
+      "allowed_missing_rate": 0.1
+    }
+  ],
+  "missing_value_policy": {
+    "allow_silent_mean_imputation": false,
+    "on_missing_or_expired": "keep_null_or_hold"
+  }
+}

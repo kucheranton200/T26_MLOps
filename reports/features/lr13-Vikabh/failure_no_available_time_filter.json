@@ -1,0 +1,10 @@
+{
+  "scenario": "disable_available_time_filter",
+  "entity_key": "student_id",
+  "request_id": "req_1001_0800",
+  "event_time": "2026-12-01T08:00:00Z",
+  "valid_feature_time": "2026-12-01T06:00:00Z",
+  "valid_available_time": "2026-12-01T06:30:00Z",
+  "leaked_feature_time": "2026-12-01T07:00:00Z",
+  "leaked_available_time": "2026-12-01T09:00:00Z"
+}
