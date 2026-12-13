@@ -201,3 +201,16 @@ python -m mlops_project.students.orchestration \
     --model students/models/lr10-b.skops \
     --C 0.5
 ```
+
+## Training–serving parity (ЛР13)
+
+| Feature | Type | Units | Transformation | Offline (training / batch) | Online (inference) | Freshness / as-of | Contract |
+|---|---|---|---|---|---|---|---|
+| `Age` | int | 16–99 | identity | `students_sample.csv` → `preprocess` | `POST /predict`, `Age` | значение из запроса | `students_contract 2.0.0` |
+| `Gender` | int | 0/1 | identity | то же | `POST /predict`, `Gender` | значение из запроса | `students_contract 2.0.0` |
+| `DaytimeAttendance` | int | 0/1 | identity | то же | `POST /predict`, `DaytimeAttendance` | значение из запроса | `students_contract 2.0.0` |
+| `Scholarship` | int | 0/1 | identity | то же | `POST /predict`, `Scholarship` | значение из запроса | `students_contract 2.0.0` |
+| `PrevGrade` | int | 100–185 | identity | то же | `POST /predict`, `PrevGrade` | значение из запроса | `students_contract 2.0.0` |
+| `AdmissionGrade` | int | 100–185 | identity | то же | `POST /predict`, `AdmissionGrade` | значение из запроса | `students_contract 2.0.0` |
+| `prev_sem_approved_ratio` | float | [0,1] | identity | `point_in_time_join` (as-of) | `get_online_features(student_id, t)` | `feature_time ≤ t`, `available_time ≤ t`, `age ≤ 48 ч` | `feature_contract lr13-v1` |
+| `prev_sem_avg_grade` | float | [0,5] | identity | `point_in_time_join` (as-of) | `get_online_features(student_id, t)` | `feature_time ≤ t`, `available_time ≤ t`, `age ≤ 48 ч` | `feature_contract lr13-v1` |
