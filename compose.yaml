@@ -1,7 +1,7 @@
 services:
   app:
     build: .
-    image: "mlops-students-dropout:${IMAGE_TAG:?Set IMAGE_TAG to lr6-<short-sha>}"
+    image: "mlops-students-dropout:${IMAGE_TAG:?Set IMAGE_TAG to a commit-based tag}"
     ports:
       - "${APP_PORT:-8080}:8080"
     environment:

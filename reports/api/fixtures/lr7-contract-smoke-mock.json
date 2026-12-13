@@ -1,0 +1,88 @@
+{
+  "base_url": "http://127.0.0.1:44923",
+  "api_version": "0.3.0",
+  "healthz": {
+    "status": "ok"
+  },
+  "readyz": {
+    "status": "ready",
+    "model_version": "early-mock123"
+  },
+  "passed": true,
+  "cases": [
+    {
+      "case": "valid",
+      "expected_status": 200,
+      "actual_status": 200,
+      "request_id": "smoke-valid-3fa8c0d9",
+      "passed": true,
+      "response": {
+        "predicted_class": 2,
+        "probabilities": {
+          "Dropout": 0.1,
+          "Enrolled": 0.2,
+          "Graduate": 0.7
+        },
+        "model_version": "early-mock123",
+        "request_id": "smoke-valid-3fa8c0d9"
+      }
+    },
+    {
+      "case": "out_of_range",
+      "expected_status": 422,
+      "actual_status": 422,
+      "request_id": "smoke-out_of_range-991178a7",
+      "passed": true,
+      "response": {
+        "error_code": "validation_error",
+        "message": "Request validation failed",
+        "request_id": "smoke-out_of_range-991178a7",
+        "details": [
+          {
+            "location": "body.Age",
+            "message": "Value must be in [17, 60]",
+            "error_type": "value_error"
+          }
+        ]
+      }
+    },
+    {
+      "case": "unknown_field",
+      "expected_status": 422,
+      "actual_status": 422,
+      "request_id": "smoke-unknown_field-9f6aa450",
+      "passed": true,
+      "response": {
+        "error_code": "validation_error",
+        "message": "Request validation failed",
+        "request_id": "smoke-unknown_field-9f6aa450",
+        "details": [
+          {
+            "location": "body.Sem1Grade",
+            "message": "Extra inputs are not permitted",
+            "error_type": "extra_forbidden"
+          }
+        ]
+      }
+    },
+    {
+      "case": "wrong_type",
+      "expected_status": 422,
+      "actual_status": 422,
+      "request_id": "smoke-wrong_type-30a6253a",
+      "passed": true,
+      "response": {
+        "error_code": "validation_error",
+        "message": "Request validation failed",
+        "request_id": "smoke-wrong_type-30a6253a",
+        "details": [
+          {
+            "location": "body.Age",
+            "message": "Input should be a valid integer",
+            "error_type": "int_type"
+          }
+        ]
+      }
+    }
+  ]
+}

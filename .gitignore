@@ -38,3 +38,8 @@ mlflow.db
 mlruns/
 mlartifacts/
 students/reports/run.json
+
+# Fresh CI diagnostics; historical evidence uses separate named files.
+reports/validation/ci.json
+reports/tests/ci.xml
+reports/openapi/ci-openapi.json

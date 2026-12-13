@@ -31,9 +31,7 @@ def _read_X_y(X_path: Path, y_path: Path) -> tuple[list[list[float]], list[int]]
         y_rows = list(reader)
 
     if len(X_rows) != len(y_rows):
-        sys.exit(
-            f"ERROR: X ({len(X_rows)} rows) and y ({len(y_rows)} rows) sizes do not match"
-        )
+        sys.exit(f"ERROR: X ({len(X_rows)} rows) and y ({len(y_rows)} rows) sizes do not match")
 
     X = [[float(v) for v in row.values()] for row in X_rows]
     y_col = next(iter(y_rows[0].keys()))

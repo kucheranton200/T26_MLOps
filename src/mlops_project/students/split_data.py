@@ -58,7 +58,9 @@ def split_data(params: dict[str, Any]) -> tuple[Path, Path, Path, Path]:
     test_x_path = Path(split_cfg.get("test_path", DEFAULT_TEST_X))
     train_y_path = Path(split_cfg.get("train_labels", DEFAULT_TRAIN_Y))
     test_y_path = Path(split_cfg.get("test_labels", DEFAULT_TEST_Y))
-    target_col = str(features_cfg.get("target_col", split_cfg.get("target_col", DEFAULT_TARGET_COL)))
+    target_col = str(
+        features_cfg.get("target_col", split_cfg.get("target_col", DEFAULT_TARGET_COL))
+    )
 
     test_size = float(split_cfg.get("test_size", 0.2))
     random_state = int(split_cfg.get("random_state", 42))

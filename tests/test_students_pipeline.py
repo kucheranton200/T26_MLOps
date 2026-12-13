@@ -26,18 +26,18 @@ def students_csv(tmp_path: Path) -> Path:
         target = i % 3
         row = [
             18 + (i % 10),  # Age
-            i % 2,          # Gender
+            i % 2,  # Gender
             1 if i % 4 else 0,  # DaytimeAttendance
             1 if i % 3 == 0 else 0,  # Scholarship
-            120 + i,        # PrevGrade
-            115 + i,        # AdmissionGrade
-            5 + (i % 3),    # Sem1Enrolled
-            3 + (i % 3),    # Sem1Approved
-            11 + (i % 5),   # Sem1Grade
-            5 + (i % 3),    # Sem2Enrolled
-            3 + (i % 3),    # Sem2Approved
-            10 + (i % 6),   # Sem2Grade
-            target,         # Target
+            120 + i,  # PrevGrade
+            115 + i,  # AdmissionGrade
+            5 + (i % 3),  # Sem1Enrolled
+            3 + (i % 3),  # Sem1Approved
+            11 + (i % 5),  # Sem1Grade
+            5 + (i % 3),  # Sem2Enrolled
+            3 + (i % 3),  # Sem2Approved
+            10 + (i % 6),  # Sem2Grade
+            target,  # Target
         ]
         rows.append(row)
 

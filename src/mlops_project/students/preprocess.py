@@ -50,7 +50,9 @@ def get_feature_columns(features_cfg: dict[str, Any]) -> list[str]:
     """Resolve feature column names from the 'features' config section."""
     config_name = features_cfg.get("config", "early")
     if config_name not in ("early", "late"):
-        raise ValueError(f"Unsupported features.config: {config_name!r} (expected 'early' or 'late')")
+        raise ValueError(
+            f"Unsupported features.config: {config_name!r} (expected 'early' or 'late')"
+        )
 
     if config_name == "early":
         cols = list(features_cfg.get("early", DEFAULT_EARLY_FEATURES))

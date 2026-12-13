@@ -27,7 +27,9 @@ from mlops_project.students.train import train
 STUDENTS_CSV = Path("data/students_sample.csv")
 
 
-def _build_trained_bundle(tmp_path: Path, config: str = "early", seed: int = 42) -> tuple[Path, Path]:
+def _build_trained_bundle(
+    tmp_path: Path, config: str = "early", seed: int = 42
+) -> tuple[Path, Path]:
     """Run preprocess -> split -> train in an isolated tmp_path directory."""
     processed = tmp_path / "processed" / "students.csv"
     split_dir = tmp_path / "split"

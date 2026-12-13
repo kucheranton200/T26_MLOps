@@ -15,4 +15,5 @@ def csv_factory(tmp_path: Path):
         path = tmp_path / name
         frame.to_csv(path, index=False)
         return path
+
     return write

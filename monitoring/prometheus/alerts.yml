@@ -1,0 +1,41 @@
+groups:
+  - name: students-dropout-service-alerts
+    rules:
+      - alert: StudentsDropoutServiceDown
+        expr: up{job="students-dropout-api"} == 0
+        for: 30s
+        labels:
+          severity: critical
+          service: students-dropout-api
+        annotations:
+          summary: "Students Dropout API is down"
+          description: "Target students-dropout-api has been unreachable for more than 30 seconds."
+
+      - alert: StudentsDropoutHigh5xxRatio
+        expr: |
+          (
+            sum(rate(http_requests_total{job="students-dropout-api",status=~"5.."}[5m]))
+            /
+            clamp_min(sum(rate(http_requests_total{job="students-dropout-api"}[5m])), 1e-6)
+          ) > 0.05
+        for: 1m
+        labels:
+          severity: warning
+          service: students-dropout-api
+        annotations:
+          summary: "High 5xx error ratio on Students Dropout API"
+          description: "5xx error ratio exceeded 5% over the last 5 minutes."
+
+      - alert: StudentsDropoutHighP95Latency
+        expr: |
+          histogram_quantile(
+            0.95,
+            sum by (le) (rate(http_request_duration_seconds_bucket{job="students-dropout-api"}[5m]))
+          ) > 0.5
+        for: 1m
+        labels:
+          severity: warning
+          service: students-dropout-api
+        annotations:
+          summary: "High p95 latency on Students Dropout API"
+          description: "p95 request latency exceeded 0.5s over the last 5 minutes."

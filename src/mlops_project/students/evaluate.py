@@ -62,8 +62,7 @@ def _load_skops(model_path: Path) -> Any:
         import skops.io as sio
     except ImportError as exc:
         raise ImportError(
-            "skops is required to load models (pickle is forbidden). "
-            "Install tracking dependencies."
+            "skops is required to load models (pickle is forbidden). Install tracking dependencies."
         ) from exc
 
     unknown_types = sio.get_untrusted_types(file=model_path)

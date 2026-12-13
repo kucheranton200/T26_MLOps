@@ -72,9 +72,11 @@
    import pandas as pd
    import pytest
 
+
    @pytest.fixture
    def valid_students_frame() -> pd.DataFrame:
        return pd.read_csv(Path("data/students_sample.csv"))
+
 
    @pytest.fixture
    def students_csv_factory(tmp_path: Path):
@@ -82,6 +84,7 @@
            path = tmp_path / filename
            df.to_csv(path, index=False, lineterminator="\n")
            return path
+
        return create_csv
    ```
 3. **Параметризация негативных кейсов**:

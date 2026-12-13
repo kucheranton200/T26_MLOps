@@ -19,6 +19,7 @@ REFERENCE_CONTRACT = REPO_ROOT / "data" / "students_contract.json"
 # Positive scenarios
 # --------------------------------------------------------------------------- #
 
+
 def test_reference_dataset_validity():
     """Positive test: reference sample must pass contract validation."""
     passed, report = validate_data(
@@ -76,6 +77,7 @@ def test_reference_dataset_cli_execution(tmp_path):
 # Negative scenarios: invalid single value in a cell
 # --------------------------------------------------------------------------- #
 
+
 @pytest.mark.parametrize(
     ("column", "value", "check_name"),
     [
@@ -115,6 +117,7 @@ def test_invalid_values_are_rejected(valid_frame, csv_factory, column, value, ch
 # Negative scenarios: structural violations (missing column / duplicates / rows)
 # --------------------------------------------------------------------------- #
 
+
 def test_negative_scenario_missing_column(valid_frame, csv_factory):
     """Missing required column Target must be rejected."""
     frame = valid_frame.drop(columns=["Target"])
@@ -152,6 +155,7 @@ def test_negative_scenario_insufficient_rows(valid_frame, csv_factory):
 # --------------------------------------------------------------------------- #
 # Negative scenario: missing files
 # --------------------------------------------------------------------------- #
+
 
 def test_negative_scenario_nonexistent_files():
     """Missing files should raise FileNotFoundError and exit code 1 in CLI."""

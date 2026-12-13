@@ -20,10 +20,11 @@ COPY tests ./tests
 COPY scripts ./scripts
 COPY data ./data
 COPY students ./students
+COPY .github/workflows/ci.yml ./.github/workflows/ci.yml
 
 RUN mkdir -p students/reports students/data/processed students/data/split students/models
 
-RUN ruff check src tests
+RUN ruff check src tests scripts
 
 RUN python -m mlops_project.validate_data \
         --data     data/students_sample.csv \
