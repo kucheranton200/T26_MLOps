@@ -1,0 +1,10 @@
+request_id,event_time,Age,Gender,DaytimeAttendance,Scholarship,PrevGrade,AdmissionGrade,Target
+ref-001,2026-10-01T10:00:00Z,19,1,1,0,130,125,Graduate
+ref-002,2026-10-02T10:00:00Z,21,0,1,1,142,138,Graduate
+ref-003,2026-10-03T10:00:00Z,24,1,0,0,115,112,Dropout
+ref-004,2026-10-04T10:00:00Z,20,0,1,0,124,120,Enrolled
+ref-005,2026-10-05T10:00:00Z,22,1,1,1,135,131,Graduate
+ref-006,2026-10-06T10:00:00Z,27,0,0,0,108,105,Dropout
+ref-007,2026-10-07T10:00:00Z,19,1,1,0,128,124,Enrolled
+ref-008,2026-10-08T10:00:00Z,23,0,1,1,145,140,Graduate
+ref-009,2026-10-09T10:00:00Z,25,1,0,0,112,110,Dropout
