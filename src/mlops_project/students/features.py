@@ -5,29 +5,49 @@ Implements:
 - `point_in_time_join`: strict as-of join enforcing
   `feature_time <= event_time`, `available_time <= event_time`, and `0 <= age <= TTL`
 - `compute_leakage_audit`: quantifies leakage rows, coverage, and max feature age
+- CLI: `python -m mlops_project.students.features --entities ... --history ... \
+        --contract ... --output-dir ...`
 """
 
 from __future__ import annotations
 
+import argparse
+import json
+import sys
 from datetime import datetime
+from pathlib import Path
 from typing import Any
 
 import pandas as pd
 
 FEATURE_COLUMNS = ("prev_sem_approved_ratio", "prev_sem_avg_grade")
+DEFAULT_TTL_HOURS = 48.0
+
+# ---------- helpers ---------------------------------------------------------
 
 
 def _parse_utc(ts: str | datetime) -> datetime:
-    dt = ts if isinstance(ts, datetime) else datetime.fromisoformat(str(ts))
+    if isinstance(ts, datetime):
+        dt = ts
+    else:
+        s = str(ts).strip()
+        if s.endswith("Z"):
+            s = s[:-1] + "+00:00"
+        dt = datetime.fromisoformat(s)
     if dt.tzinfo is None:
         raise ValueError(f"Timestamp must be timezone-aware (UTC): {ts!r}")
     return dt
 
 
-def _validate_inputs(
-    entities: list[dict[str, Any]],
-    history: list[dict[str, Any]],
-) -> None:
+def _to_iso(ts: Any) -> str | None:
+    if ts is None:
+        return None
+    if isinstance(ts, pd.Timestamp):
+        return ts.tz_convert("UTC").isoformat() if ts.tz else ts.isoformat() + "+00:00"
+    return str(ts)
+
+
+def _validate_inputs(entities: list[dict[str, Any]], history: list[dict[str, Any]]) -> None:
     seen_requests: set[str] = set()
     for row in entities:
         req_id = str(row["request_id"])
@@ -46,10 +66,10 @@ def _validate_inputs(
         _parse_utc(row["available_time"])
 
 
-def naive_latest_join(
-    entities: list[dict[str, Any]],
-    history: list[dict[str, Any]],
-) -> list[dict[str, Any]]:
+# ---------- joins -----------------------------------------------------------
+
+
+def naive_latest_join(entities, history):
     """Join each entity with the globally latest history row (leaky baseline)."""
     _validate_inputs(entities, history)
     latest_by_student: dict[str, dict[str, Any]] = {}
@@ -67,9 +87,9 @@ def naive_latest_join(
         out = {
             "request_id": str(ent["request_id"]),
             "student_id": sid,
-            "event_time": str(ent["event_time"]),
-            "feature_time": str(match["feature_time"]) if match else None,
-            "available_time": str(match["available_time"]) if match else None,
+            "event_time": _to_iso(ent["event_time"]),
+            "feature_time": _to_iso(match["feature_time"]) if match else None,
+            "available_time": _to_iso(match["available_time"]) if match else None,
         }
         for col in FEATURE_COLUMNS:
             out[col] = match[col] if match else None
@@ -78,16 +98,13 @@ def naive_latest_join(
 
 
 def point_in_time_join(
-    entities: list[dict[str, Any]],
-    history: list[dict[str, Any]],
-    ttl_hours: float = 48.0,
+    entities,
+    history,
+    ttl_hours: float = DEFAULT_TTL_HOURS,
     enforce_feature_time: bool = True,
     enforce_available_time: bool = True,
-) -> list[dict[str, Any]]:
-    """Perform strict point-in-time join returning 1 row per `request_id`.
-
-    Missing eligible history records are preserved as `None` (no silent imputation).
-    """
+):
+    """Perform strict point-in-time join returning 1 row per `request_id`."""
     _validate_inputs(entities, history)
     if ttl_hours <= 0:
         raise ValueError(f"ttl_hours must be > 0, got {ttl_hours}")
@@ -114,18 +131,18 @@ def point_in_time_join(
                 continue
             candidates.append((feat_dt, age_hours, h))
 
-        best: dict[str, Any] | None = None
-        best_age: float | None = None
+        best = None
+        best_age = None
         if candidates:
             candidates.sort(key=lambda item: item[0], reverse=True)
             _, best_age, best = candidates[0]
 
-        out: dict[str, Any] = {
+        out = {
             "request_id": str(ent["request_id"]),
             "student_id": sid,
-            "event_time": str(ent["event_time"]),
-            "feature_time": str(best["feature_time"]) if best else None,
-            "available_time": str(best["available_time"]) if best else None,
+            "event_time": _to_iso(ent["event_time"]),
+            "feature_time": _to_iso(best["feature_time"]) if best else None,
+            "available_time": _to_iso(best["available_time"]) if best else None,
             "feature_age_hours": round(best_age, 4) if best_age is not None else None,
         }
         for col in FEATURE_COLUMNS:
@@ -147,27 +164,121 @@ def _count_leakage_rows(rows: list[dict[str, Any]]) -> int:
     return leaks
 
 
+# ---------- audit -----------------------------------------------------------
+
+
+def _age_histogram(ages: list[float], bins: list[float] | None = None) -> dict[str, int]:
+    """Coarse histogram of feature ages in hours (for evidence in audit.json)."""
+    if bins is None:
+        bins = [0.0, 6.0, 12.0, 24.0, 48.0, 72.0, float("inf")]
+    counts: dict[str, int] = {}
+    for i in range(len(bins) - 1):
+        lo, hi = bins[i], bins[i + 1]
+        label = f"[{lo:g}, {hi:g})"
+        counts[label] = 0
+    for age in ages:
+        for i in range(len(bins) - 1):
+            lo, hi = bins[i], bins[i + 1]
+            if lo <= age < hi:
+                counts[f"[{lo:g}, {hi:g})"] += 1
+                break
+    return counts
+
+
 def compute_leakage_audit(
     entities: list[dict[str, Any]],
     naive_rows: list[dict[str, Any]],
     pit_rows: list[dict[str, Any]],
+    contract: dict[str, Any] | None = None,
+    ttl_hours: float = DEFAULT_TTL_HOURS,
 ) -> dict[str, Any]:
-    """Compute leakage counts, feature coverage, and max feature age."""
+    """Quantify leakage rows, coverage (num/den), feature age distribution, status."""
     total = len(entities)
     covered = sum(1 for r in pit_rows if r.get("feature_time") is not None)
     ages = [
         float(r["feature_age_hours"]) for r in pit_rows if r.get("feature_age_hours") is not None
     ]
+
+    # rows that PIT join changed relative to the leaky baseline
+    changed = 0
+    for n, p in zip(naive_rows, pit_rows):
+        if n.get("feature_time") != p.get("feature_time"):
+            changed += 1
+            continue
+        if any(n.get(c) != p.get(c) for c in FEATURE_COLUMNS):
+            changed += 1
+
+    naive_leak = _count_leakage_rows(naive_rows)
+    pit_leak = _count_leakage_rows(pit_rows)
+    max_age = max(ages) if ages else None
+    min_age = min(ages) if ages else None
+    stale_rows = sum(1 for a in ages if a > ttl_hours)
+    negative_age_rows = sum(1 for a in ages if a < 0)
+
+    coverage_value = round(covered / total, 6) if total else 0.0
+
+    status = "pass"
+    reasons: list[str] = []
+    if total == 0:
+        status, reasons = "fail", ["no_entities"]
+    if pit_leak > 0:
+        status = "fail"
+        reasons.append(f"point_in_time_leakage_rows={pit_leak}")
+    if stale_rows > 0:
+        status = "fail"
+        reasons.append(f"stale_rows={stale_rows}")
+    if negative_age_rows > 0:
+        status = "fail"
+        reasons.append(f"negative_age_rows={negative_age_rows}")
+    if coverage_value < 1.0:
+        reasons.append(f"coverage_lt_1.0 ({covered}/{total})")
+
     return {
+        "contract_version": (contract or {}).get("version"),
+        "ttl_hours": ttl_hours,
         "total_entities": total,
-        "naive_leakage_rows": _count_leakage_rows(naive_rows),
-        "point_in_time_leakage_rows": _count_leakage_rows(pit_rows),
-        "coverage": round(covered / total, 6) if total else 0.0,
-        "max_feature_age_hours": max(ages) if ages else None,
+        "naive_leakage_rows": naive_leak,
+        "point_in_time_leakage_rows": pit_leak,
+        "rows_changed_vs_naive": changed,
+        "coverage": coverage_value,
+        "coverage_numerator": covered,
+        "coverage_denominator": total,
+        "coverage_missing": total - covered,
+        "max_feature_age_hours": max_age,
+        "min_feature_age_hours": min_age,
+        "stale_rows": stale_rows,
+        "negative_age_rows": negative_age_rows,
+        "feature_age_histogram": _age_histogram(ages),
+        "status": status,
+        "status_reasons": reasons,
     }
 
 
-# --- Entity contract and input quality checks before join (Lab 13, @Vikabh) ---
+# ---------- IO --------------------------------------------------------------
+
+
+def _load_contract(path: Path) -> dict[str, Any]:
+    with open(path, encoding="utf-8") as f:
+        return json.load(f)
+
+
+def _write_json(path: Path, data: dict[str, Any]) -> None:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    with open(path, "w", encoding="utf-8") as f:
+        json.dump(data, f, indent=2, default=str)
+
+
+def _write_csv(path: Path, rows: list[dict[str, Any]], columns: list[str] | None = None) -> None:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    df = pd.DataFrame(rows)
+    if columns:
+        ordered = [c for c in columns if c in df.columns]
+        rest = [c for c in df.columns if c not in ordered]
+        df = df[ordered + rest]
+    df.to_csv(path, index=False)
+
+
+# ---------- CLI -------------------------------------------------------------
 
 
 def parse_utc_series(series: pd.Series, col_name: str) -> pd.Series:
@@ -235,7 +346,8 @@ def validate_history_df(
     )
     if dup_mask.any():
         raise ValueError(
-            f"Duplicate history records found for ({entity_key_col}, {feature_time_col}, {available_time_col})"
+            f"Duplicate history records found for "
+            f"({entity_key_col}, {feature_time_col}, {available_time_col})"
         )
 
     return df
@@ -272,3 +384,131 @@ def validate_inputs_before_join(
         feature_cols=feature_cols,
     )
     return clean_entities, clean_history
+
+
+def build_arg_parser() -> argparse.ArgumentParser:
+    p = argparse.ArgumentParser(
+        prog="python -m mlops_project.students.features",
+        description="Point-in-time feature join + leakage/coverage audit (Lab 13).",
+    )
+    p.add_argument("--entities", required=True)
+    p.add_argument("--history", required=True)
+    p.add_argument("--contract", required=True)
+    p.add_argument("--output-dir", required=True)
+    p.add_argument(
+        "--ttl-hours",
+        type=float,
+        default=None,
+        help="Override TTL (hours). Default: contract.ttl_hours or 48.",
+    )
+    p.add_argument(
+        "--no-feature-time",
+        action="store_true",
+        help="Disable feature_time <= event_time filter (negative test).",
+    )
+    p.add_argument(
+        "--no-available-time",
+        action="store_true",
+        help="Disable available_time <= event_time filter (negative test).",
+    )
+    return p
+
+
+def _resolve_contract_columns(contract: dict[str, Any]):
+    ts_cfg = contract.get("timestamps", {}) or {}
+    return {
+        "entity_key": str(contract.get("entity_key", "student_id")),
+        "request_id_col": str(contract.get("request_id_col", "request_id")),
+        "event_time_col": str(ts_cfg.get("event_time", {}).get("column", "event_time")),
+        "feature_time_col": str(ts_cfg.get("feature_time", {}).get("column", "feature_time")),
+        "available_time_col": str(ts_cfg.get("available_time", {}).get("column", "available_time")),
+        "feature_cols": tuple(
+            item["name"]
+            for item in contract.get("features", [])
+            if isinstance(item, dict) and "name" in item
+        )
+        or FEATURE_COLUMNS,
+    }
+
+
+def main(argv: list[str] | None = None) -> int:
+    args = build_arg_parser().parse_args(argv)
+    out_dir = Path(args.output_dir)
+    out_dir.mkdir(parents=True, exist_ok=True)
+
+    contract = _load_contract(Path(args.contract))
+    cols = _resolve_contract_columns(contract)
+
+    ttl = (
+        args.ttl_hours
+        if args.ttl_hours is not None
+        else float(contract.get("ttl_hours", DEFAULT_TTL_HOURS))
+    )
+
+    entities_df = pd.read_csv(args.entities)
+    history_df = pd.read_csv(args.history)
+
+    clean_entities_df, clean_history_df = validate_inputs_before_join(
+        entities_df, history_df, contract
+    )
+
+    # rename to canonical names for the join core
+    rename: dict[str, str] = {}
+    if cols["entity_key"] != "student_id":
+        rename[cols["entity_key"]] = "student_id"
+    if cols["request_id_col"] != "request_id":
+        rename[cols["request_id_col"]] = "request_id"
+    if cols["event_time_col"] != "event_time":
+        rename[cols["event_time_col"]] = "event_time"
+    if cols["feature_time_col"] != "feature_time":
+        rename[cols["feature_time_col"]] = "feature_time"
+    if cols["available_time_col"] != "available_time":
+        rename[cols["available_time_col"]] = "available_time"
+    for src, dst in zip(cols["feature_cols"], FEATURE_COLUMNS):
+        if src != dst and src in clean_history_df.columns and dst not in clean_history_df.columns:
+            rename[src] = dst
+
+    clean_entities_df = clean_entities_df.rename(columns=rename)
+    clean_history_df = clean_history_df.rename(columns=rename)
+
+    entities = clean_entities_df.to_dict(orient="records")
+    history = clean_history_df.to_dict(orient="records")
+
+    naive_rows = naive_latest_join(entities, history)
+    pit_rows = point_in_time_join(
+        entities,
+        history,
+        ttl_hours=ttl,
+        enforce_feature_time=not args.no_feature_time,
+        enforce_available_time=not args.no_available_time,
+    )
+
+    audit = compute_leakage_audit(entities, naive_rows, pit_rows, contract=contract, ttl_hours=ttl)
+
+    pit_cols = [
+        "request_id",
+        "student_id",
+        "event_time",
+        "feature_time",
+        "available_time",
+        "feature_age_hours",
+        *FEATURE_COLUMNS,
+    ]
+    naive_cols = [
+        "request_id",
+        "student_id",
+        "event_time",
+        "feature_time",
+        "available_time",
+        *FEATURE_COLUMNS,
+    ]
+
+    _write_csv(out_dir / "naive.csv", naive_rows, columns=naive_cols)
+    _write_csv(out_dir / "point-in-time.csv", pit_rows, columns=pit_cols)
+    _write_json(out_dir / "audit.json", audit)
+
+    return 0 if audit["status"] == "pass" else 1
+
+
+if __name__ == "__main__":
+    sys.exit(main())

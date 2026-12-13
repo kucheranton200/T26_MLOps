@@ -1,0 +1,26 @@
+{
+  "contract_version": null,
+  "ttl_hours": 48.0,
+  "total_entities": 6,
+  "naive_leakage_rows": 1,
+  "point_in_time_leakage_rows": 0,
+  "rows_changed_vs_naive": 1,
+  "coverage": 1.0,
+  "coverage_numerator": 6,
+  "coverage_denominator": 6,
+  "coverage_missing": 0,
+  "max_feature_age_hours": 3.0,
+  "min_feature_age_hours": 1.5,
+  "stale_rows": 0,
+  "negative_age_rows": 0,
+  "feature_age_histogram": {
+    "[0, 6)": 6,
+    "[6, 12)": 0,
+    "[12, 24)": 0,
+    "[24, 48)": 0,
+    "[48, 72)": 0,
+    "[72, inf)": 0
+  },
+  "status": "pass",
+  "status_reasons": []
+}
