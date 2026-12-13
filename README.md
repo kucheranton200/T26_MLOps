@@ -29,7 +29,7 @@ Windows PowerShell:
 python -m venv .venv
 .venv\Scripts\Activate.ps1
 python -m pip install --upgrade pip
-python -m pip install -e ".[dev,tracking]"
+python -m pip install -e ".[dev,tracking,orchestration]"
 ```
 
 Linux или macOS:
@@ -38,7 +38,7 @@ Linux или macOS:
 python -m venv .venv
 source .venv/bin/activate
 python -m pip install --upgrade pip
-python -m pip install -e ".[dev,tracking]"
+python -m pip install -e ".[dev,tracking,orchestration]"
 ```
 
 ## Проверки
@@ -183,3 +183,21 @@ X-Request-ID принимает 1–128 ASCII-символов `[A-Za-z0-9._:-]`
 пути файлов, входные значения и stack trace. Проверки TestClient используют
 временные модели без Docker и сетевого порта. Исторический mock-отчёт #101
 хранится отдельно в `reports/api/fixtures/` и не является runtime-доказательством.
+
+### Подготовка двух кандидатов
+Создание двух моделей-кандидатов используя prefect:
+
+```bash
+python -m mlops_project.students.orchestration \
+    --data data/students_sample.csv \
+    --contract data/students_contract.json \
+    --run-dir students/reports/prefect/lr10-run-a \
+    --model students/models/lr10-a.skops \
+    --C 1.0
+python -m mlops_project.students.orchestration \
+    --data data/students_sample.csv \
+    --contract data/students_contract.json \
+    --run-dir students/reports/prefect/lr10-run-b \
+    --model students/models/lr10-b.skops \
+    --C 0.5
+```

@@ -1,21 +1,21 @@
 {
-  "version": "1.0.0",
-  "variant": 10,
-  "numerical_features": ["Age", "PrevGrade", "AdmissionGrade"],
-  "categorical_features": ["Gender", "DaytimeAttendance", "Scholarship"],
-  "feature_bounds": {
-    "Age": [17, 60],
-    "Gender": [0, 1],
-    "DaytimeAttendance": [0, 1],
-    "Scholarship": [0, 1],
-    "PrevGrade": [0, 200],
-    "AdmissionGrade": [0, 200]
-  },
-  "n_bins": 5,
-  "psi_warn": 0.1,
-  "psi_alert": 0.25,
-  "label_delay_days": 14,
-  "minimum_labeled_rows": 6,
-  "min_macro_f1": 0.4,
-  "automatic_retraining": false
+    "version": "1.0.0",
+    "variant": 10,
+    "numerical_features": [ "Age", "PrevGrade", "AdmissionGrade" ],
+    "categorical_features": [ "Gender", "DaytimeAttendance", "Scholarship" ],
+    "feature_bounds": {
+        "Age": [ 17, 60 ],
+        "Gender": [ 0, 1 ],
+        "DaytimeAttendance": [ 0, 1 ],
+        "Scholarship": [ 0, 1 ],
+        "PrevGrade": [ 0, 200 ],
+        "AdmissionGrade": [ 0, 200 ]
+    },
+    "n_bins": 5,
+    "psi_warn": 0.1,
+    "psi_alert": 0.25,
+    "label_delay_days": 14,
+    "minimum_labeled_rows": 6,
+    "min_macro_f1": 0.4,
+    "automatic_retraining": false
 }
